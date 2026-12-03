@@ -75,7 +75,7 @@ fn serve(gathers: bool) -> Served {
             &words(),
             &[
                 record(&format!("{}/reached", cluster.node_scope(0)), "fine"),
-                record(&format!("{}/reached", cluster.node_scope(1)), "exhausted"),
+                record(&format!("{}/reached", cluster.node_scope(1)), "done"),
             ],
         ));
         board
