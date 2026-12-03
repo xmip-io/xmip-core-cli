@@ -67,11 +67,11 @@ file = { workspace = true, features = ["test-support"] }
 # Ctrl+C ends a follow cleanly, and who the command runs as; and the
 # operating system's log of each platform.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Console"] }
 audit-windows-event-log = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", default-features = false, features = ["signal", "user"] }
+nix = { version = "0.32", default-features = false, features = ["signal", "user"] }
 audit-syslog = { workspace = true }
 
 [lints.rust]
