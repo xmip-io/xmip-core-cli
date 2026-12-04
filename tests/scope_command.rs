@@ -7,8 +7,9 @@ mod fake;
 
 use configure::fixture::test_cluster;
 use fake::{FakeSurface, leaf};
-use observe::Health;
+use observe::{Counted, Health};
 use operate::surface::acted::ScopeAction;
+use operate::surface::english;
 use operate::surface::node_capability;
 use serde_json::Value;
 use xmip_core_cli::command::scope;
@@ -74,6 +75,51 @@ fn show_says_the_evidence_beneath_the_row() {
     assert_eq!(exit, 0);
     assert!(output.contains(&format!("holding    {at}")), "{output}");
     assert!(output.contains("  disk full"), "{output}");
+}
+
+/// A pressure mood is a row like any other (ADR-0076 clause 5): `list`
+/// says its figures on one line, `show` each with its meaning, then what
+/// the mood means and its evidence beneath, and JSON carries them as
+/// `pressure`.
+#[test]
+fn a_pressure_row_says_its_figures_and_show_says_what_each_means() {
+    let cluster = test_cluster();
+    let node = cluster.node_scope(0);
+    let pool = format!("{node}/pressure/send-pool");
+    let mut surface = FakeSurface::new(vec![
+        leaf(&pool, Health::Stressed, 83, "holds 40 of 48 threads"),
+        leaf(&format!("{node}/pressure/work-pool"), Health::Fine, 0, ""),
+    ]);
+    surface.measurements.push((Counted::Threads, 40));
+    surface.measurements.push((Counted::ThreadsMost, 48));
+
+    // The fine row says its figures on one line; the stressed one says why.
+    let (_, listed) = listed(&surface, &format!("{node}/pressure"), false);
+    assert!(
+        listed.contains("  threads 40  threads_most 48\n"),
+        "{listed}"
+    );
+    assert!(listed.contains("  holds 40 of 48 threads"), "{listed}");
+
+    let (exit, shown_text) = shown(&surface, &pool, false);
+    assert_eq!(exit, 0);
+    let meaning = english::meaning(Counted::ThreadsMost);
+    assert!(
+        shown_text.contains(&format!("  threads_most 48  {meaning}")),
+        "{shown_text}"
+    );
+    // The mood says what it means beside its evidence, the GUI's tooltip.
+    let stressed = english::mood_meaning(Health::Stressed);
+    assert!(
+        shown_text.contains(&format!("  {stressed}\n  holds 40 of 48 threads")),
+        "{shown_text}"
+    );
+    assert!(listed.contains(&format!("  {stressed}\n")), "{listed}");
+
+    let (_, json) = shown(&surface, &pool, true);
+    let row: Value = serde_json::from_str(&json).expect("JSON");
+    assert_eq!(row["pressure"]["threads_most"], 48);
+    assert_eq!(row["health"], "stressed");
 }
 
 /// A row that is not fine says which leaf explains it, so the next scope to

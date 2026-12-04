@@ -1,8 +1,11 @@
 //! `xmip measure [scope]`: the six figures at a scope, the cluster when
 //! none is named — Streams, Messages, Journeys, bytes, Retrying, Failed, in
 //! the order every surface says them (ADR-0027 clause 5). A figure the
-//! runtime has not published is a dash, never a zero. With `--follow`, one
-//! JSON Lines record each time the figures change.
+//! runtime has not published is a dash, never a zero. Beneath them, the
+//! pressure on what a node bounds (ADR-0076 clauses 1 and 5): each figure
+//! published, a line each, its meaning beside it, as a text surface says
+//! what a tooltip would carry. With `--follow`, one JSON Lines record each
+//! time the figures change.
 //!
 //! Totals here, a rate in the prompt, and that is deliberate (ADR-0052,
 //! amendment 2026-09-20): an invocation is one sample and has no interval
@@ -15,6 +18,7 @@ use std::io::Write;
 use operate::surface::OperatorSurface;
 use operate::surface::english;
 use operate::surface::figures::{Figures, KINDS};
+use operate::surface::pressure_figures::PressureFigures;
 use operate::surface::scope_selection::ScopeSelection;
 
 use crate::command::{follow, json_selection};
@@ -60,9 +64,12 @@ pub fn selected(
 
     let mut measured = false;
     for scope in &chosen.scopes {
-        let figures = surface.figures(scope);
-        measured |= figures.has_values();
+        let (figures, pressure) = (surface.figures(scope), surface.pressure(scope));
+        measured |= figures.has_values() || pressure.has_values();
         say(output, &format!("{scope}  {}", english::figures(&figures)));
+        if pressure.has_values() {
+            say(output, &format!("  {}", english::pressure(&pressure)));
+        }
     }
 
     if !measured {
@@ -83,20 +90,41 @@ pub fn run(
     output: &mut dyn Write,
     error: &mut dyn Write,
 ) -> i32 {
-    let figures = surface.figures(scope);
+    let (figures, pressure) = (surface.figures(scope), surface.pressure(scope));
 
-    if !figures.has_values() {
+    if !figures.has_values() && !pressure.has_values() {
         say(error, &english::nothing_measured(scope, &surface.source()));
         return 1;
     }
 
-    let said = if json {
-        document(surface, &figures)
-    } else {
-        english::figures(&figures)
-    };
-    say(output, &said);
+    if json {
+        say(output, &document(surface, &figures));
+        return 0;
+    }
+
+    say(output, &english::figures(&figures));
+    for line in explained(&pressure) {
+        say(output, &format!("  {line}"));
+    }
     0
+}
+
+/// Each pressure figure published, a line each: its word, its figure and
+/// what it means (`observe::Figure`'s description), what a text surface
+/// says where a screen gives a tooltip.
+#[must_use]
+pub fn explained(pressure: &PressureFigures) -> Vec<String> {
+    pressure
+        .published()
+        .map(|(counted, value)| {
+            format!(
+                "{} {}  {}",
+                english::kind(counted),
+                english::figure(Some(value)),
+                english::meaning(counted)
+            )
+        })
+        .collect()
 }
 
 /// What the argument selected, as one document.
@@ -109,8 +137,8 @@ pub fn answer(surface: &dyn OperatorSurface, chosen: &ScopeSelection) -> String 
     }
 }
 
-/// What a wildcard measured, as one document: the six figures at each scope
-/// it named.
+/// What a wildcard measured, as one document: the six figures and the
+/// pressure at each scope it named.
 pub fn documents(surface: &dyn OperatorSurface, chosen: &ScopeSelection) -> String {
     json_selection::of(
         surface,
@@ -119,18 +147,30 @@ pub fn documents(surface: &dyn OperatorSurface, chosen: &ScopeSelection) -> Stri
         |json, scope| {
             json.string("scope", scope);
             write(json, &surface.figures(scope));
+            write_pressure(json, &surface.pressure(scope));
         },
         |_| {},
     )
 }
 
-/// The six figures as one document, for a program.
+/// The six figures and the pressure as one document, for a program.
 pub fn document(surface: &dyn OperatorSurface, figures: &Figures) -> String {
     Json::document(|json| {
         json.string("scope", &figures.scope);
         json.string("source", &surface.source());
         write(json, figures);
+        write_pressure(json, &surface.pressure(&figures.scope));
     })
+}
+
+/// The pressure figures published, as an object named `pressure`, each by
+/// its kind's word; empty where none was published.
+pub fn write_pressure(json: &mut Json, pressure: &PressureFigures) {
+    json.object("pressure", |json| {
+        for (counted, value) in pressure.published() {
+            json.number(english::kind(counted), value);
+        }
+    });
 }
 
 /// The six figures and when they were observed, into an open object, each

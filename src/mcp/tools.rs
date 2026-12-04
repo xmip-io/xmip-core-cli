@@ -5,6 +5,8 @@
 //! one, because a Quest reads what it probes and changes nothing (ADR-0072,
 //! amendment 2026-11-10).
 
+use observe::Health;
+use operate::surface::english;
 use serde_json::Value;
 
 use crate::invocation::audit_arguments::{self, VERIFY};
@@ -16,7 +18,7 @@ use crate::json::Json;
 
 /// A tool: its word on the line, what it answers, the name and the
 /// requiredness of its one argument where it takes one, the options that
-/// take a value, and the options that are a flag.
+/// take a value, the options that are a flag, and whether it answers moods.
 struct Tool {
     name: &'static str,
     description: &'static str,
@@ -24,6 +26,42 @@ struct Tool {
     required: bool,
     valued: Vec<&'static str>,
     flags: Vec<&'static str>,
+    moods: bool,
+}
+
+impl Tool {
+    /// The tool answers moods, so its description says what each means.
+    fn answering_moods(mut self) -> Self {
+        self.moods = true;
+        self
+    }
+
+    /// What the tool answers, and where it answers moods what each means,
+    /// in the runtime's words (`observe::Health::meaning`): what a screen
+    /// gives as a mood's tooltip, said once for a client that reads the
+    /// mood's word alone.
+    fn described(&self) -> String {
+        if !self.moods {
+            return self.description.to_string();
+        }
+
+        let moods: Vec<String> = Health::ALL
+            .into_iter()
+            .map(|health| {
+                format!(
+                    "{} — {}",
+                    english::mood(health),
+                    english::mood_meaning(health)
+                )
+            })
+            .collect();
+
+        format!(
+            "{} What each mood means: {}",
+            self.description,
+            moods.join(" ")
+        )
+    }
 }
 
 /// The options whose value is a whole number.
@@ -42,6 +80,7 @@ fn tool(
         required,
         valued,
         flags,
+        moods: false,
     }
 }
 
@@ -73,13 +112,15 @@ fn all() -> Vec<Tool> {
             (Some("scope"), true),
             vec![],
             vec![],
-        ),
+        )
+        .answering_moods(),
         tool(
             (
                 "measure",
                 "The six figures at a scope: Streams, Messages, Journeys, bytes, Retrying and \
-                 Failed; an unpublished figure is null, never zero. The cluster when no scope \
-                 is named.",
+                 Failed; an unpublished figure is null, never zero. Beside them, pressure: the \
+                 pressure on what a node bounds, each published figure by its word. The \
+                 cluster when no scope is named.",
             ),
             (Some("scope"), false),
             vec![],
@@ -89,21 +130,24 @@ fn all() -> Vec<Tool> {
             (
                 "list",
                 "The direct children of a scope, one row each: its mood, its worst leaf and \
-                 why, its figures. The cluster when no scope is named.",
+                 why, its figures and pressure. The cluster when no scope is named.",
             ),
             (Some("scope"), false),
             vec![],
             vec![],
-        ),
+        )
+        .answering_moods(),
         tool(
             (
                 "show",
-                "One scope as a row: its mood, its worst leaf and why, its figures.",
+                "One scope as a row: its mood, its worst leaf and why, its figures and \
+                 pressure.",
             ),
             (Some("scope"), true),
             vec![],
             vec![],
-        ),
+        )
+        .answering_moods(),
         tool(
             (
                 "validate",
@@ -211,7 +255,7 @@ pub fn write_list(json: &mut Json) {
         for tool in all() {
             json.object_value(|json| {
                 json.string("name", tool.name);
-                json.string("description", tool.description);
+                json.string("description", &tool.described());
                 json.object("inputSchema", |json| schema(json, &tool));
                 json.object("annotations", |json| {
                     json.boolean("readOnlyHint", true);

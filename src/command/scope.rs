@@ -252,9 +252,10 @@ pub fn unmatched(pattern: &str, refusal: &str) -> String {
 }
 
 // One row: the mood, the scope, the figures; on a node's row what the node
-// is for, a role a line; from and to; and, where asked, why — for a
-// container the leaf that explains it and its evidence, the next scope to
-// drill to, and for a leaf its own evidence (ADR-0052 clause 2).
+// is for, a role a line; from and to; the pressure on what a node bounds;
+// and, where asked, why — what the mood means, then for a container the
+// leaf that explains it and its evidence, the next scope to drill to, and
+// for a leaf its own evidence (ADR-0052 clause 2).
 fn write_row(output: &mut dyn Write, item: &ScopeItem, why: bool) {
     let mood = english::mood_or_nothing(item.health);
     say(
@@ -278,7 +279,28 @@ fn write_row(output: &mut dyn Write, item: &ScopeItem, why: bool) {
         say(output, &format!("  {}", path.line));
     }
 
-    if !why || item.evidence.is_empty() {
+    // The pressure on what a node bounds (ADR-0076 clause 5): one line, or,
+    // where asked why, each figure with what it means.
+    if item.pressure.has_values() {
+        if why {
+            for line in measure::explained(&item.pressure) {
+                say(output, &format!("  {line}"));
+            }
+        } else {
+            say(output, &format!("  {}", english::pressure(&item.pressure)));
+        }
+    }
+
+    if !why {
+        return;
+    }
+
+    // What the mood means, the tooltip a GUI gives it, beside its evidence.
+    if let Some(health) = item.health {
+        say(output, &format!("  {}", english::mood_meaning(health)));
+    }
+
+    if item.evidence.is_empty() {
         return;
     }
 
@@ -303,6 +325,7 @@ fn write_item(json: &mut Json, item: &ScopeItem) {
         json.string("purpose", &item.purpose);
     }
     measure::write(json, &item.figures);
+    measure::write_pressure(json, &item.pressure);
 }
 
 // The act as the word a document names it by: pause, resume.

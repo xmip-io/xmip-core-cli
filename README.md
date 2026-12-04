@@ -22,11 +22,13 @@ xmip abi                  the two boundaries this build speaks
 xmip status <code>        what a status code means
 xmip probe <library>      load a module and report what it says it is
 xmip health <scope>       health at and beneath a scope, from the runtime
-xmip measure [scope]      streams, messages, journeys, bytes, retrying, failed
+xmip measure [scope]      streams, messages, journeys, bytes, retrying, failed,
+                          and the pressure on what a node bounds, each
+                          figure with what it means
 xmip list [scope]         the direct children of a scope, the cluster by default,
                           a node's row with what the node is for
 xmip show <scope>         one scope: its mood, its worst leaf and why, its
-                          figures, and for a node what it is for
+                          figures and pressure, and for a node what it is for
 xmip pause <scope>        pause everything at and beneath a scope
 xmip resume <scope>       resume everything at and beneath a scope
 xmip validate <toml>      check a node configuration without starting it
@@ -231,11 +233,28 @@ audited as every command is, and no MCP tool.
 **The drill.** `list` with no scope lists what is beneath the cluster the
 surface publishes at (`OperatorSurface::root`), never the one row of the
 cluster itself, and every row carries its figures; a node and a stage have
-figures of their own. A row that is not fine says on the line beneath it
-which leaf explains it and why — `worst <scope>: <evidence>`, the next scope
-to type — and `show` always does, so `list`, `list <that scope>`, … reaches
-the cause the way the web's drill and `Get-XmipScope` do (ADR-0052; the
-owner, 2026-09-26: *drill-down does not work*). JSON carries it as `worst`.
+figures of their own. A row that is not fine says on the lines beneath it
+what its mood means — `observe::Health::meaning` through
+`english::mood_meaning`, the words a screen gives as the mood's tooltip —
+and which leaf explains it and why — `worst <scope>: <evidence>`, the next
+scope to type — and `show` always does, so `list`, `list <that scope>`, …
+reaches the cause the way the web's drill and `Get-XmipScope` do (ADR-0052;
+the owner, 2026-09-26: *drill-down does not work*). JSON carries it as
+`worst`.
+
+**The pressure** on what a node bounds (ADR-0076 clauses 1 and 5) is
+said beneath the six figures: `<node>/pressure/<resource>` and
+`<node>/storage` publish threads, places and bytes held against their
+most, what waits and how long, the Ledger's sync and the room left, each a
+level rolled up beneath a scope as its kind reads, a time the longest and
+room the least. A row says the published ones on one line, `threads 40
+threads_most 48`; where it says why, and in `measure`, each figure has a
+line of its own with its meaning beside it, `observe::Figure`'s
+description through `english::meaning`, the words a screen gives as the
+figure's tooltip. A pressure mood is a row like any other, its evidence
+beneath it, so `list <node>/pressure` drills from a Stressed resource to
+the figures that made it so. JSON carries them as `pressure`, an object of
+the published figures by their words.
 
 ## What it audits
 
@@ -281,7 +300,11 @@ JSON document, `isError` where the command exits non-zero, with what it said
 on stderr beneath. No act is a tool: `pause`, `resume`, the nouns' acts and
 `--who` are not arguments, a line that would act is REFUSED, and `probe` is
 left out because loading a library runs its code. Read only is the
-Observer's reach (ADR-0009, amendment 2026-09-06).
+Observer's reach (ADR-0009, amendment 2026-09-06). A tool that answers
+moods, `health`, `list` and `show`, says in its description what each
+mood means, `observe::Health::meaning`, the words a screen gives as a
+mood's tooltip, so a client reading a mood's word alone has them; the JSON
+it answers is unchanged.
 
 **Its resources are the scopes.** Every scope is an Xmip URI (ADR-0027
 clause 3): `resources/list` gives every scope the surface publishes, the

@@ -30,7 +30,7 @@ pub enum Command {
     Probe,
     /// Health at and beneath a scope, from the runtime.
     Health,
-    /// The six figures at a scope.
+    /// The six figures at a scope and the pressure on what a node bounds.
     Measure,
     /// The direct children of a scope, one row each.
     List,

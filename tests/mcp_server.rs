@@ -10,6 +10,7 @@ use configure::fixture::test_cluster;
 use file::temporary::Folder;
 use net::rpc::code;
 use observe::Health;
+use operate::surface::english;
 use serde_json::Value;
 use xaudit::program_audit::ProgramAudit;
 use xmip_core_cli::command_audit::PROGRAM;
@@ -122,6 +123,24 @@ fn a_session_reads_the_scope_tree_and_answers_by_the_commands() {
     // 2026-11-10): every Report is a read.
     assert!(tools.contains(&"report"));
     assert!(!tools.contains(&"pause") && !tools.contains(&"resume") && !tools.contains(&"probe"));
+    // A tool that answers moods says what each means, the runtime's words.
+    let described = |name: &str| {
+        answers[1]["result"]["tools"]
+            .as_array()
+            .expect("tools")
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .and_then(|tool| tool["description"].as_str())
+            .unwrap_or_default()
+            .to_string()
+    };
+    let exhausted = english::mood_meaning(Health::Exhausted);
+    assert!(
+        described("show").contains(exhausted),
+        "{}",
+        described("show")
+    );
+    assert!(!described("audit").contains(exhausted));
 
     let templates = answers[2]["result"]["resourceTemplates"]
         .as_array()
