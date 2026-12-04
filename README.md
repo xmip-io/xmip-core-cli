@@ -17,6 +17,14 @@ Rust to Rust through traits (ADR-0014, amendments 2026-10-12 and
 rules through the C ABI, so what `xmip` says and what a screen says cannot
 disagree.
 
+From the estate's root, `cargo build --manifest-path
+module/core/operation/cli/Cargo.toml` builds it into `target/debug`, and the
+build puts `cli.toml` beside it (below). Over a node of your own, name its
+local endpoint: `xmip show xmip:///<cluster> --local xmip-<node>` says the
+scope's mood and its worst leaf, and `xmip measure xmip:///<cluster> --local
+xmip-<node>` counts its Streams, Messages and Journeys — one file dropped
+is one Stream, one Message and one Journey.
+
 ```text
 xmip abi                  the two boundaries this build speaks
 xmip status <code>        what a status code means
