@@ -6,8 +6,9 @@ license.workspace = true
 repository = "https://github.com/xmip-io/xmip-core-cli"
 description = "The xmip command line over a running Xmip, in Rust and needing no .NET: text for a person, --json for a program, --follow as JSON Lines, every command audited, and xmip mcp, a Model Context Protocol server on stdin and stdout, over xmip-core-operate's surface and the runtime's crates."
 publish.workspace = true
-# Copies cli.toml beside the executable and links the Xmip mark into it as
-# its Windows icon.
+# Copies cli.toml beside the executable and links into it on Windows what
+# it says it is: its icon and its version resource (ADR-0053, amendment
+# 2026-12-06).
 build = "build.rs"
 
 [lib]
@@ -53,6 +54,13 @@ codec = { workspace = true }
 # by the cluster's authority (`xmip certificate`; ADR-0034, amendment
 # 2026-10-15).
 provision = { workspace = true }
+
+# What `xmip` says it is, linked into it by `build.rs`: its words and the
+# bytes of its resource file are xmip-core-node's `executable`, the file
+# written and linked by xmip-core-library-file's `linked`.
+[build-dependencies]
+node = { workspace = true }
+file = { workspace = true }
 
 [dev-dependencies]
 # A certificate's leaf read back, which a certificate test holds to its

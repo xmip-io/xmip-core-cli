@@ -74,11 +74,15 @@ fn answer(
     exit
 }
 
-// This process declared as `xmip` at `location` for `purpose`, standing
-// while it is held; nothing where it cannot be.
+// This process declared as `xmip` at `location` for `purpose`, saying in
+// words what it is as its executable does on Windows (ADR-0053, amendment
+// 2026-12-06), standing while it is held; nothing where it cannot be.
 fn declared(location: &str, purpose: &str) -> Option<runtime::declared::Declared> {
     let purpose = node::Purpose::declared(purpose).ok()?;
-    let declaration = node::Declaration::new(command_audit::PROGRAM, location, purpose).ok()?;
+    let said = node::executable::executable(command_audit::PROGRAM)?.described();
+    let declaration = node::Declaration::new(command_audit::PROGRAM, location, purpose)
+        .ok()?
+        .described(said.description);
     runtime::declared::declare(&declaration).ok()
 }
 

@@ -713,9 +713,11 @@ and nothing else. `src/json.rs` writes a document, `src/time.rs` a moment and
 `src/text_table.rs` a column, each as the command line always wrote them;
 `src/system/` is the one folder that asks the operating system anything —
 Ctrl+C, and who the command runs as — and the one that may hold unsafe code.
-`build.rs` copies `cli.toml` beside the executable and links the Xmip mark
-into it as its Windows icon, `src/xmip-x.res`, which `Sync-XmipEstate
--Brand` copies here.
+`build.rs` copies `cli.toml` beside the executable and, on Windows, links
+into it what it says it is: the Xmip mark with the command line's badge,
+`src/icon/xmip-x-command-line.ico`, which `Sync-XmipEstate -Brand` copies
+here, and its version resource, "Xmip command line", both from
+`xmip-core-node`'s `executable` (ADR-0053, amendment 2026-12-06).
 
 `tests/` holds one file per command and one each for parsing, the usage,
 the surface a line opens, the audit and the MCP server, over
