@@ -152,13 +152,13 @@ destination, state, picked-up, held, since) and --order with audit,
 and adds:
 
   --name <subscription>     one Subscription, by its name on its node
-  --pause                   hold what it matches: kept in the node's
-                            runtime store, counted, not picked up; a
-                            pause survives a restart of the node
+  --pause                   hold what it matches: kept in the Ledger,
+                            counted, not picked up; a pause survives a
+                            restart of the node
   --resume                  pick up what it held, oldest first
 
   xmip subscriptions --location xmip:///CL1/node/PX1
-  xmip subscriptions --location xmip:///CL1/node/PX1 --name edi --pause --who ilian
+  xmip subscriptions --location xmip:///CL1/node/PX1 --name edi --pause --who alice
 
 There is no --remove: a Subscription is added and removed in the TOML
 configuration of the Xmip Application that draws it, and the line is
@@ -183,7 +183,7 @@ since) and --order with audit, and adds:
   --remove                  unsubscribe it
 
   xmip event-subscriptions --location xmip:///CL1/node/RX1
-  xmip event-subscriptions --location xmip:///CL1/node/RX1 --id 2 --pause --who ilian
+  xmip event-subscriptions --location xmip:///CL1/node/RX1 --id 2 --pause --who alice
 
 dead-messages lists what each node's Dead Message Queue keeps
 (ADR-0052, amendment 2026-10-01): every accepted Message that no
@@ -256,7 +256,7 @@ Port's scope beneath it, and one act is required:
                             the Port's queue
 
   xmip message <id> --location xmip:///CL1/node/TX1/send/invoices --retry
-  xmip message <id> --location xmip:///CL1/node/TX1 --dismiss --who ilian
+  xmip message <id> --location xmip:///CL1/node/TX1 --dismiss --who alice
 
 certificate makes and signs the certificates a cluster's own
 authority stands behind (ADR-0034, amendments 2026-10-15 and

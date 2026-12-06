@@ -73,7 +73,7 @@ fn the_line_is_the_query_and_replay_an_option() {
         "descending",
         "--replay",
         "--who",
-        "ilian",
+        "alice",
     ]);
 
     assert_eq!(parsed.command, Command::DeadMessages);
@@ -85,7 +85,7 @@ fn the_line_is_the_query_and_replay_an_option() {
     assert_eq!(asked.sort.as_deref(), Some("declines"));
     assert_eq!(asked.order.as_deref(), Some("descending"));
     assert_eq!(parsed.act, Some(Act::Replay));
-    assert_eq!(parsed.who.as_deref(), Some("ilian"));
+    assert_eq!(parsed.who.as_deref(), Some("alice"));
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn a_line_that_cannot_be_obeyed_is_said_so() {
             "dead-messages --program xmip",
             "--program only applies to 'audit'",
         ),
-        ("dead-messages --who ilian", "--who only applies"),
+        ("dead-messages --who alice", "--who only applies"),
     ] {
         let words: Vec<&str> = said.split(' ').collect();
         let problem = refused(&words);
@@ -273,7 +273,7 @@ fn a_replay_names_one_message_or_is_refused_before_any_node_is_asked() {
             "m-2",
             "--replay",
             "--who",
-            "ilian",
+            "alice",
         ]),
         "",
     );

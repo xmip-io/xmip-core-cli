@@ -6,13 +6,14 @@ needing no .NET (the owner, 2026-10-12: *the CLI has to be usable without
 way to go*), named as every System Process Xmip owns is named (ADR-0053). A
 surface module (ADR-0011, ADR-0012 clause 11) among the operator surfaces
 ADR-0014 names, and the executable ADR-0052 clause 5 describes: text for a
-person, `--json` for a program, `--follow` as JSON Lines.
+person, `--json` for a program (JavaScript Object Notation, JSON), `--follow`
+as JSON Lines.
 
 It is argument parsing and rendering over `operate::surface` in
 xmip-core-operate, the surface every operator surface reads (ADR-0052), and
 the runtime's crates beneath it, linked and called Rust to Rust through
-traits — across a language boundary everything goes through the C ABI, and
-Rust to Rust through traits (ADR-0014, amendments 2026-10-12 and
+traits — across a language boundary everything goes through the C
+application binary interface (ABI), and Rust to Rust through traits (ADR-0014, amendments 2026-10-12 and
 2026-11-17). The PowerShell module and the two GUI hosts reach the same
 rules through the C ABI, so what `xmip` says and what a screen says cannot
 disagree.
@@ -35,8 +36,9 @@ xmip measure [scope]      streams, messages, journeys, bytes, retrying, failed,
                           figure with what it means
 xmip list [scope]         the direct children of a scope, the cluster by default,
                           a node's row with what the node is for
-xmip show <scope>         one scope: its mood, its worst leaf and why, its
-                          figures and pressure, and for a node what it is for
+xmip show <scope>         one scope: its mood and what it means, its worst
+                          leaf and why, its figures and pressure, and for a
+                          node what it is for
 xmip pause <scope>        pause everything at and beneath a scope
 xmip resume <scope>       resume everything at and beneath a scope
 xmip validate <toml>      check a node configuration without starting it
@@ -69,7 +71,9 @@ xmip secret [name]        the secrets a node keeps, never a value; with --set,
                           set one through the node
 xmip report [name]        every Report, quick or taking longer; with
                           --configuration, its Quest probes a configuration
-xmip mcp                  a Model Context Protocol server on stdin and stdout
+xmip mcp                  a Model Context Protocol server on stdin and stdout:
+                          the read commands as its tools, the scopes as its
+                          resources
 xmip help                 this text
 
 --json                    one JSON document instead of text
@@ -127,7 +131,8 @@ node at that operate address over gRPC (ADR-0014, amendment 2026-10-12): the
 runtime's remote surface reads its publication and is told when it
 advances, so `--follow` on another machine never polls, and an act is taken
 by the node as your certificate's subject where the role its `[operate]`
-grants may act. It is Xmip's mutual TLS always, presenting the certificate
+grants may act. It is Xmip's mutual Transport Layer Security (TLS) always,
+presenting the certificate
 the document's `Certificate` and `PrivateKey` name and taking the node only
 where its certificate reaches `TrustAnchor` (else `XMIP_CERTIFICATE`,
 `XMIP_PRIVATE_KEY`, `XMIP_TRUST_ANCHOR`; ADR-0063). At a node that gathers
@@ -174,7 +179,7 @@ the two acts the operator boundary carries (ADR-0027 clause 5); there is no
 start, stop or restart, because the thing that watches must not be able to
 stop the thing it watches. Who paused is `--who`, else the user the command
 runs as — `acted::who`, the rule `Suspend-XmipScope -Who` and the GUI
-follow. Over `--remote` no name crosses the wire: the web host takes an act as
+follow. Over `--remote` no name crosses the wire: the node takes an act as
 the subject of the client certificate this side presented, only where its role
 may act, and refuses it in words otherwise (ADR-0009, amendment 2026-10-03).
 
@@ -212,7 +217,8 @@ written as `node.pem`, `node.key` and `anchors.pem` — the files its
 -Node` reaches through the C ABI).
 
 **The cluster's authority** (ADR-0034, amendment 2026-10-22), the premises'
-own ACME service. `xmip certificate --authority <folder> --cluster CL1
+own Automatic Certificate Management Environment (ACME) service.
+`xmip certificate --authority <folder> --cluster CL1
 --publish http://ca.xmip.test:8080` sets it up — kept there, made where none
 is — and the plain-HTTP address its revocation list and certificate are
 fetched from, which every certificate it signs from then names.
@@ -297,8 +303,8 @@ answers any other method with JSON-RPC's *method not found*.
 
 **Its tools are the read commands**, named by their word on the line —
 `abi`, `status`, `health`, `measure`, `list`, `show`, `validate`, `audit`,
-`subscriptions`, `event-subscriptions`, `dead-messages`, `message` and
-`report` — each taking its options without the dashes as arguments
+`subscriptions`, `event-subscriptions`, `dead-messages`, `message`,
+`instances` and `report` — each taking its options without the dashes as arguments
 (`mcp::tools`: `scope` or `pattern`, `location`, `severity`, `verify`, `name`,
 `configuration` and the rest). `report` is one because a Quest reads what it
 probes and changes nothing (ADR-0072, amendment 2026-11-10). A call is the line
@@ -326,7 +332,7 @@ resource; the tools take wildcards. A scope with nothing at it is MCP's
 `--remote`, `--local` and `--snapshot` on the `mcp` line choose the
 surface every answer reads, as they do for any command. Every answer is
 audited as its command (`command_audit`), the session as `mcp`. On another
-machine it is the same line over SSH, as every command is (ADR-0014 clause
+machine it is the same line over Secure Shell (SSH), as every command is (ADR-0014 clause
 6): a client configured to start `ssh <host> xmip mcp` reaches that
 machine's Xmip with SSH's authentication, and Xmip adds no listener.
 
@@ -371,7 +377,7 @@ Subscriptions a line selects and in what order is
 and `Get-XmipSubscription` ask. An act names one Subscription, by
 `--location` at its node and `--name`, or it is REFUSED before any node is
 asked (exit 2). Paused, the Messages a Subscription matches are held — kept
-in the node's runtime store, counted, not picked up — and a pause survives a
+in the Ledger, counted, not picked up — and a pause survives a
 restart of the node; resumed, it picks up what it held, oldest first. There
 is no `--remove`: a Subscription is added and removed in the TOML
 configuration of the Xmip Application that draws it, and the line is REFUSED
@@ -416,8 +422,10 @@ Event subscriptions view and `Get-XmipEventSubscription` ask. An act names
 one Event subscription, by `--location` at its node and `--id`, or it is
 REFUSED before any node is asked (exit 2); paused, an Event subscription
 keeps queuing and hands nothing over, resumed it hands over what queued,
-removed it is gone. Over a live node the act is applied in its process and
-audited as `event.pause`, `event.resume` or `event.remove`; a snapshot is
+removed it is gone, each audited by its hub as `event.pause`,
+`event.resume` or `event.remove`. Over a live node the act is asked at the
+node's door, and today the node refuses it, since the hub that holds an
+Event subscription is another process's (open problem 303); a snapshot is
 never acted on, and the act is declined in words. `OK.` and exit 0 when it
 was taken, `REFUSED:` and exit 1 when it was not.
 
@@ -651,8 +659,8 @@ The pattern is `*` and `?` over the location each record's process declared
 `--location` is a scope and everything beneath it, `--host` the records of
 programs that declared no location on that machine, `--program` one program
 exactly: who a record is, is never read out of a program's name. `--from` and
-`--to` are RFC 3339, or a date and time with no zone, read as UTC. Newest
-first, 100 records a page and 1000 at most.
+`--to` are RFC 3339, or a date and time with no zone, read as Coordinated
+Universal Time (UTC). Newest first, 100 records a page and 1000 at most.
 
 Text is a header — `N of M records in <file>` — then the groups one step down
 the drill (clusters and hosts at the top, a location's nodes and its own
@@ -687,9 +695,7 @@ traits*. So the command line links xmip-core-operate and the runtime's
 crates and calls their Rust, and no native library is loaded and no C ABI
 crossed (ADR-0014, amendments 2026-10-12 and 2026-11-17). The PowerShell
 module and the two GUI hosts stay .NET for their tooling, and reach the
-same rules through the C ABI. Until 2026-11-17 this repository was the
-.NET 11 executable, `src/Xmip.Cli`; it was ported in place, every command,
-argument, output, exit and audit record kept, and deleted.
+same rules through the C ABI.
 
 ## Shape
 
@@ -769,6 +775,4 @@ working tree. `xmip probe` against a conforming module, abi's `conforming`
 example, is the first of the seven conformance rules in section 11 of
 `doc/specification.md` in xmip-core-abi.
 
-Status: pre-alpha. Until 2026-09-14 an `ARCHITECTURE.md` beside this file
-said the same things a second time; ADR-0020 clause 1 is one document per
-subject, and this is it.
+Status: pre-alpha.

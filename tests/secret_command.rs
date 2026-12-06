@@ -32,7 +32,7 @@ fn the_secret_is_the_argument_its_kind_and_file_options_and_set_the_act() {
         "--location",
         &node,
         "--who",
-        "ilian",
+        "alice",
     ]);
 
     assert_eq!(parsed.command, Command::Secret);
@@ -112,7 +112,7 @@ fn the_value_is_read_from_the_file_or_standard_input_and_never_said() {
             "--kind",
             "password",
             "--who",
-            "ilian",
+            "alice",
         ]),
         &drawn,
     );
@@ -131,7 +131,7 @@ fn a_listing_says_each_secret_by_name_kind_and_when_never_a_value() {
         name: "partner-x".into(),
         kind: "key".into(),
         set_unix_nanos: 0,
-        set_by: "CN=ilian".into(),
+        set_by: "CN=alice".into(),
     };
     let document = secret::document("FAKE", &[one]);
 

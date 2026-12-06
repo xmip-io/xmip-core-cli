@@ -128,16 +128,16 @@ fn local_names_a_node_s_local_endpoint_and_needs_one() {
 #[test]
 fn who_names_the_pauser_and_only_for_pause() {
     let scope = test_cluster().scope();
-    let parsed_pause = parsed(&["pause", &scope, "--who", "ilian"]).expect("parsed");
+    let parsed_pause = parsed(&["pause", &scope, "--who", "alice"]).expect("parsed");
 
-    assert_eq!(parsed_pause.who.as_deref(), Some("ilian"));
+    assert_eq!(parsed_pause.who.as_deref(), Some("alice"));
     assert_eq!(
         acted::who(parsed_pause.who.as_deref(), &user::name()),
-        "ilian"
+        "alice"
     );
     assert_eq!(acted::who(None, &user::name()), user::name());
 
-    let not = parsed(&["resume", &scope, "--who", "ilian"]).expect_err("refused");
+    let not = parsed(&["resume", &scope, "--who", "alice"]).expect_err("refused");
     assert!(not.contains("--who"), "{not}");
     assert!(parsed(&["pause", &scope, "--who"]).is_err());
 }

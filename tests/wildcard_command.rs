@@ -243,7 +243,7 @@ fn pause_over_a_pattern_acts_on_each_and_says_so_when_one_was_not_applied() {
     let exit = scope::apply(
         &surface,
         &chosen(&surface),
-        (ScopeAction::Pause, "ilian"),
+        (ScopeAction::Pause, "alice"),
         false,
         &mut Vec::new(),
         &mut error,
@@ -261,7 +261,7 @@ fn pause_over_a_pattern_in_json_is_one_document_and_not_one_line_per_scope() {
     scope::apply(
         &surface,
         &chosen(&surface),
-        (ScopeAction::Pause, "ilian"),
+        (ScopeAction::Pause, "alice"),
         true,
         &mut output,
         &mut Vec::new(),

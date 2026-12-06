@@ -55,7 +55,7 @@ fn the_line_is_the_query_and_the_act_an_option() {
         "descending",
         "--pause",
         "--who",
-        "ilian",
+        "alice",
     ]);
 
     assert_eq!(parsed.command, Command::EventSubscriptions);
@@ -68,7 +68,7 @@ fn the_line_is_the_query_and_the_act_an_option() {
     assert_eq!(asked.sort.as_deref(), Some("queued"));
     assert_eq!(asked.order.as_deref(), Some("descending"));
     assert_eq!(parsed.act, Some(Act::Pause));
-    assert_eq!(parsed.who.as_deref(), Some("ilian"));
+    assert_eq!(parsed.who.as_deref(), Some("alice"));
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn a_line_that_cannot_be_obeyed_is_said_so() {
             "--severity only applies to 'audit'",
         ),
         ("list --id 3", "--id only applies to 'event-subscriptions'"),
-        ("event-subscriptions --who ilian", "--who only applies"),
+        ("event-subscriptions --who alice", "--who only applies"),
     ] {
         let words: Vec<&str> = said.split(' ').collect();
         let problem = refused(&words);

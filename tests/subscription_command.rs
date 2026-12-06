@@ -70,7 +70,7 @@ fn the_line_is_the_query_and_the_act_an_option() {
         "descending",
         "--resume",
         "--who",
-        "ilian",
+        "alice",
     ]);
 
     assert_eq!(parsed.command, Command::Subscriptions);
@@ -82,7 +82,7 @@ fn the_line_is_the_query_and_the_act_an_option() {
     assert_eq!(asked.sort.as_deref(), Some("held"));
     assert_eq!(asked.order.as_deref(), Some("descending"));
     assert_eq!(parsed.act, Some(Act::Resume));
-    assert_eq!(parsed.who.as_deref(), Some("ilian"));
+    assert_eq!(parsed.who.as_deref(), Some("alice"));
 }
 
 #[test]
@@ -106,7 +106,7 @@ fn a_line_that_cannot_be_obeyed_is_said_so() {
             "subscriptions --program xmip",
             "--program only applies to 'audit'",
         ),
-        ("subscriptions --who ilian", "--who only applies"),
+        ("subscriptions --who alice", "--who only applies"),
     ] {
         let words: Vec<&str> = said.split(' ').collect();
         let problem = refused(&words);
@@ -249,7 +249,7 @@ fn an_act_names_one_subscription_or_is_refused_before_any_node_is_asked() {
             "edi",
             "--resume",
             "--who",
-            "ilian",
+            "alice",
         ]),
         "",
     );

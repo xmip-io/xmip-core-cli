@@ -61,14 +61,14 @@ fn the_journey_is_the_argument_its_node_the_location_and_the_act_an_option() {
         &sending.port,
         "--dismiss",
         "--who",
-        "ilian",
+        "alice",
     ]);
 
     assert_eq!(parsed.command, Command::Message);
     assert_eq!(parsed.argument, "j-1");
     assert_eq!(parsed.location.as_deref(), Some(sending.port.as_str()));
     assert_eq!(parsed.act, Some(Act::Dismiss));
-    assert_eq!(parsed.who.as_deref(), Some("ilian"));
+    assert_eq!(parsed.who.as_deref(), Some("alice"));
     assert!(parsed.noun.is_none());
     assert_eq!(line(&["message", "j-1", "--retry"]).act, Some(Act::Retry));
 }
@@ -261,7 +261,7 @@ fn a_snapshot_declines_an_act_as_text_and_as_a_document() {
             &sending.port,
             "--retry",
             "--who",
-            "ilian",
+            "alice",
         ]),
         "",
     );
