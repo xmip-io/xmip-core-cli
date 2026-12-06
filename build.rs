@@ -2,18 +2,26 @@
 //! that says which surface a command reads (ADR-0052 clause 3), copied
 //! beside the built `xmip` where it is newer than the one there, as the
 //! .NET build kept the newest, so a developer's clone answers as shipped;
-//! and the
-//! Xmip mark linked into it as its Windows icon, the resource the estate's
-//! `Sync-XmipEstate -Brand` makes from the mark and copies here.
+//! and, linked into it on Windows in one resource file, what it says it
+//! is: the Xmip icon with the command line's badge, which the estate's
+//! `Sync-XmipEstate -Brand` makes and copies to `src/icon`, and its version
+//! resource, its description `xmip-core-node`'s `executable` (ADR-0053,
+//! amendment 2026-12-06).
 
 use std::path::{Path, PathBuf};
 
 const DOCUMENT: &str = "cli.toml";
-const RESOURCE: &str = "src/xmip-x.res";
 
 fn main() {
-    println!("cargo:rerun-if-changed={DOCUMENT}");
-    println!("cargo:rerun-if-changed={RESOURCE}");
+    println!("cargo::rerun-if-changed={DOCUMENT}");
+    if let Err(problem) = node::executable::linked(
+        env!("CARGO_PKG_NAME"),
+        env!("CARGO_PKG_VERSION"),
+        file::linked::icons("src/icon"),
+        file::linked::link,
+    ) {
+        panic!("{problem}");
+    }
     let Ok(root) = std::env::var("CARGO_MANIFEST_DIR") else {
         return;
     };
@@ -29,13 +37,6 @@ fn main() {
         if written(&root.join(DOCUMENT)) > written(&placed) {
             let _ = std::fs::copy(root.join(DOCUMENT), placed);
         }
-    }
-
-    let windows = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows");
-    let msvc = std::env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|env| env == "msvc");
-    let resource = root.join(RESOURCE);
-    if windows && msvc && resource.is_file() {
-        println!("cargo:rustc-link-arg-bins={}", resource.display());
     }
 }
 
