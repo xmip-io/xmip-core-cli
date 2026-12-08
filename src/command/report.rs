@@ -317,7 +317,7 @@ fn probed(answer: &Value, output: &mut dyn Write) {
         table.extend(rows.iter().map(|row| {
             columns
                 .iter()
-                .map(|column| text(row, text(column, "key")).to_string())
+                .map(|column| text_table::cell(&row[text(column, "key")]))
                 .collect()
         }));
         text_table::write(output, "  ", &table);

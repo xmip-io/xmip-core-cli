@@ -60,9 +60,31 @@ pub fn right(text: &str, width: usize) -> String {
     format!("{}{text}", " ".repeat(pad))
 }
 
+/// A member of a runtime's answer as a cell says it, as .NET's surfaces say
+/// it too: a string as it is, a number or a truth as JSON writes it, and
+/// nothing for null or a member not there.
+#[must_use]
+pub fn cell(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cell_says_a_string_a_number_and_a_truth_and_nothing_for_null() {
+        let row = serde_json::json!({ "peer": "OP1", "attempts": 3, "open": true, "last": null });
+        let said: Vec<String> = ["peer", "attempts", "open", "last", "absent"]
+            .iter()
+            .map(|key| cell(&row[*key]))
+            .collect();
+        assert_eq!(said, ["OP1", "3", "true", "", ""]);
+    }
 
     #[test]
     fn columns_are_as_wide_as_their_widest_and_the_last_trails_nothing() {

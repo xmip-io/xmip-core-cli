@@ -299,8 +299,8 @@ fn a_quest_taking_no_parameter_shows_its_rows_by_its_columns_and_opens_none() {
     assert_eq!(exit, 0);
     assert!(headed(&said, &probed), "{said}");
     for column in probed["columns"].as_array().into_iter().flatten() {
-        let cell = text(&rows[0], text(column, "key"));
-        assert!(said.contains(cell), "{cell} in {said}");
+        let cell = xmip_core_cli::text_table::cell(&rows[0][text(column, "key")]);
+        assert!(said.contains(&cell), "{cell} in {said}");
     }
 
     let (exit, _, complaint) = audit.run(
