@@ -101,7 +101,7 @@ fn text_lists_leaves_worst_first_in_aligned_columns() {
 fn health_says_what_the_run_was_started_with_where_a_surface_says_one() {
     let cluster = test_cluster();
     let receiver = cluster.with_role("receiving").name.clone();
-    let processor = cluster.with_role("processing").name.clone();
+    let processor = cluster.with_role("work-processing").name.clone();
     let mut surface = estate();
     surface.started = RunHeader::from(Some(&Run {
         cluster: cluster.name.clone(),
@@ -109,14 +109,14 @@ fn health_says_what_the_run_was_started_with_where_a_surface_says_one() {
         nodes: vec![receiver.clone(), processor.clone()],
         roles: vec![
             format!("{receiver}=receiving"),
-            format!("{processor}=processing+sending"),
+            format!("{processor}=work-processing+sending"),
         ],
         capabilities: vec![format!("{receiver}=online")],
         stress: "calm".into(),
         ..Run::default()
     }));
     let line = format!(
-        "RoundTrip · {} · nodes {receiver}=receiving {processor}=processing+sending · Node \
+        "RoundTrip · {} · nodes {receiver}=receiving {processor}=work-processing+sending · Node \
          capabilities {receiver}=online · calm",
         cluster.name
     );
