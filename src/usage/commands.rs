@@ -157,8 +157,8 @@ and adds:
                             restart of the node
   --resume                  pick up what it held, oldest first
 
-  xmip subscriptions --location xmip:///CL1/node/PX1
-  xmip subscriptions --location xmip:///CL1/node/PX1 --name edi --pause --who alice
+  xmip subscriptions --location xmip:///CL1/node/WP1
+  xmip subscriptions --location xmip:///CL1/node/WP1 --name edi --pause --who alice
 
 There is no --remove: a Subscription is added and removed in the TOML
 configuration of the Xmip Application that draws it, and the line is
