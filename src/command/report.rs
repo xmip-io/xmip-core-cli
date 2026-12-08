@@ -253,8 +253,9 @@ fn shown(answer: &Value, output: &mut dyn Write) {
     unread(answer, output);
 }
 
-// A probe: the tally and a row per requirement, or one in full; what the
-// Quest did not answer is left out, never shown as nothing found.
+// A probe: the tally and its rows, shown by the columns the Quest names, or
+// one row in full; what the Quest did not answer is left out, never shown as
+// nothing found.
 fn probed(answer: &Value, output: &mut dyn Write) {
     let title = Some(text(answer, "title"))
         .filter(|title| !title.is_empty())
@@ -301,20 +302,23 @@ fn probed(answer: &Value, output: &mut dyn Write) {
         say(output, &format!("  {}", tally.join(", ")));
     }
 
+    // Each row by the columns the Quest names, in their order, under their
+    // headings: no column is this surface's own.
     let rows = list(answer, "rows");
-    if !rows.is_empty() {
+    let columns = list(answer, "columns");
+    if !rows.is_empty() && !columns.is_empty() {
         say(output, "");
-        let mut table = vec![vec![
-            "state".to_string(),
-            text(answer, "row").to_string(),
-            "citation".to_string(),
-        ]];
+        let mut table = vec![
+            columns
+                .iter()
+                .map(|column| text(column, "heading").to_string())
+                .collect::<Vec<_>>(),
+        ];
         table.extend(rows.iter().map(|row| {
-            vec![
-                text(row, "state").to_string(),
-                text(row, "name").to_string(),
-                text(row, "citation").to_string(),
-            ]
+            columns
+                .iter()
+                .map(|column| text(row, text(column, "key")).to_string())
+                .collect()
         }));
         text_table::write(output, "  ", &table);
     }

@@ -75,6 +75,21 @@ fn text<'v>(value: &'v Value, name: &str) -> &'v str {
     value[name].as_str().unwrap_or_default()
 }
 
+// Whether `said` shows the rows under the headings of the columns the
+// runtime's `probed` names, in their order.
+fn headed(said: &str, probed: &Value) -> bool {
+    let headings: Vec<&str> = probed["columns"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|column| text(column, "heading").split_whitespace())
+        .collect();
+    !headings.is_empty()
+        && said
+            .lines()
+            .any(|line| line.split_whitespace().collect::<Vec<_>>() == headings)
+}
+
 #[test]
 fn the_line_names_the_report_and_what_its_quest_probes() {
     let all = parse(&["report"]);
@@ -232,15 +247,7 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
     let (exit, said, _) = audit.run(&asked, false);
     assert_eq!(exit, 0);
     assert!(said.contains(&format!("  {}", tally.join(", "))), "{said}");
-    assert!(
-        said.lines().any(|line| {
-            let words: Vec<&str> = line.split_whitespace().collect();
-            line.starts_with("  state ")
-                && words.get(1) == Some(&text(&probed, "row"))
-                && words.last() == Some(&"citation")
-        }),
-        "{said}"
-    );
+    assert!(headed(&said, &probed), "{said}");
     assert!(said.contains(&row), "{said}");
     assert!(said.contains("nothing changed"), "{said}");
 
@@ -253,6 +260,58 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
     );
     assert_eq!(exit, 0);
     assert!(said.contains(&format!("{row} (")), "{said}");
+}
+
+/// A Quest that takes no parameter and reads at two levels, as the Firewall
+/// Report does: probed for a node of a cluster's file, its rows shown by
+/// its own columns, and a row named refused, since each is already in full.
+#[test]
+fn a_quest_taking_no_parameter_shows_its_rows_by_its_columns_and_opens_none() {
+    let audit = Directory::new("parameterless");
+    let listing = audit.listing();
+    let entry = entries(&listing)
+        .into_iter()
+        .find(|entry| {
+            entry["levels"]
+                .as_array()
+                .is_some_and(|levels| levels.len() == 2)
+                && entry["parameter"].is_null()
+                && entry["available"] == true
+        })
+        .expect("a Quest of two levels taking no parameter");
+    let cluster = configure::fixture::test_cluster();
+    let asked = ReportAsk {
+        name: text(&entry, "name").to_string(),
+        configuration: Some(cluster.path.display().to_string()),
+        node: Some(cluster.with_role("receiving").name.clone()),
+        ..ReportAsk::default()
+    };
+
+    let (exit, said, error) = audit.run(&asked, true);
+    assert_eq!(exit, 0, "{error}");
+    let probed: Value = serde_json::from_str(&said).expect("one document");
+    assert_eq!(probed["row"], entry["row"]);
+    assert!(probed["parameter"].is_null(), "{said}");
+    let rows = probed["rows"].as_array().cloned().unwrap_or_default();
+    assert!(!rows.is_empty(), "{said}");
+
+    let (exit, said, _) = audit.run(&asked, false);
+    assert_eq!(exit, 0);
+    assert!(headed(&said, &probed), "{said}");
+    for column in probed["columns"].as_array().into_iter().flatten() {
+        let cell = text(&rows[0], text(column, "key"));
+        assert!(said.contains(cell), "{cell} in {said}");
+    }
+
+    let (exit, _, complaint) = audit.run(
+        &ReportAsk {
+            row: Some("the first".to_string()),
+            ..asked
+        },
+        false,
+    );
+    assert_eq!(exit, 1);
+    assert!(complaint.starts_with("REFUSED:"), "{complaint}");
 }
 
 #[test]

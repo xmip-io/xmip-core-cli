@@ -617,9 +617,11 @@ its Quest probes a node's configuration, or a cluster's `cluster.xmip`
 sliced for `--node`, told apart by what the file holds, and changes
 nothing. A quick Report, or one not yet available, is refused for what it
 is before the file is read. It prints the tally, each state in the
-runtime's words with its count, and a row per requirement under the
-runtime's word for a row, or with `--row` one requirement in full, what is
-behind it and the actions that close it; what a Quest does not answer is
+runtime's words with its count, and a row per requirement or per crossing
+under the headings of the columns its Quest names, or with `--row` one
+requirement in full, what is behind it and the actions that close it; the
+Firewall Report takes no `--parameter` and opens no `--row`, each crossing
+already in full; what a Quest does not answer is
 left out. Where the audit cannot be read, every Report is listed all the
 same, each Quest's entry says its last probe could not be read, and the
 runtime's sentence follows the list. `--node` is `certificate`'s option too, read here as the node
