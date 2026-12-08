@@ -78,12 +78,13 @@ mod tests {
 
     #[test]
     fn a_cell_says_a_string_a_number_and_a_truth_and_nothing_for_null() {
-        let row = serde_json::json!({ "peer": "OP1", "attempts": 3, "open": true, "last": null });
-        let said: Vec<String> = ["peer", "attempts", "open", "last", "absent"]
+        let row =
+            serde_json::json!({ "state": "refused", "attempts": 3, "open": true, "last": null });
+        let said: Vec<String> = ["state", "attempts", "open", "last", "absent"]
             .iter()
             .map(|key| cell(&row[*key]))
             .collect();
-        assert_eq!(said, ["OP1", "3", "true", "", ""]);
+        assert_eq!(said, ["refused", "3", "true", "", ""]);
     }
 
     #[test]
