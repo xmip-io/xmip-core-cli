@@ -192,10 +192,8 @@ fn a_quick_entry_is_shown_with_the_command_that_presents_it() {
     assert_eq!(entries(&one)[0]["name"], quick["name"]);
 }
 
-#[test]
-fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
-    let audit = Directory::new("probe");
-    let listing = audit.listing();
+// The first entry of the list a Quest probes for, built.
+fn quest_built(listing: &Value) -> Value {
     let quest = listing["kinds"]
         .as_array()
         .into_iter()
@@ -203,10 +201,61 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
         .find(|kind| kind["word"] == "quest")
         .map(|kind| kind["kind"].clone())
         .expect("the kind a Quest is");
-    let entry = entries(&listing)
+    entries(listing)
         .into_iter()
         .find(|entry| entry["kind"] == quest && entry["available"] == true)
-        .expect("a Quest built");
+        .expect("a Quest built")
+}
+
+#[test]
+fn every_choice_is_in_the_help_and_probed_by_its_name_and_a_record_said_by_its_kind() {
+    let audit = Directory::new("choices");
+    let entry = quest_built(&audit.listing());
+    let cluster = configure::fixture::test_cluster();
+    let help = xmip_core_cli::usage::text();
+    let mut records = Vec::new();
+    for choice in entry["parameter"]["choices"].as_array().expect("choices") {
+        let choice = choice.as_str().expect("a name");
+        assert!(help.contains(choice), "xmip help names '{choice}'");
+        let asked = ReportAsk {
+            name: text(&entry, "name").to_string(),
+            configuration: Some(cluster.path.display().to_string()),
+            parameter: Some(choice.to_string()),
+            row: None,
+            node: Some(cluster.with_role("storage").name.clone()),
+        };
+        let (exit, said, error) = audit.run(&asked, true);
+        assert_eq!(exit, 0, "{choice}: {error}");
+        let probed: Value = serde_json::from_str(&said).expect("one document");
+        for row in probed["rows"].as_array().expect("rows") {
+            let one = ReportAsk {
+                row: Some(text(row, "name").to_string()),
+                ..asked.clone()
+            };
+            let (_, said, _) = audit.run(&one, true);
+            let found: Value = serde_json::from_str(&said).expect("one document");
+            for behind in found["requirement"]["behind"]
+                .as_array()
+                .into_iter()
+                .flatten()
+            {
+                if behind["kind"] == "record" {
+                    let (exit, said, _) = audit.run(&one, false);
+                    assert_eq!(exit, 0);
+                    let record = format!("record: {}", text(behind, "record"));
+                    assert!(said.contains(&record), "{said}");
+                    records.push(record);
+                }
+            }
+        }
+    }
+    assert_ne!(records.len(), 0, "a requirement rests on a record");
+}
+
+#[test]
+fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
+    let audit = Directory::new("probe");
+    let entry = quest_built(&audit.listing());
     let cluster = configure::fixture::test_cluster();
     let asked = ReportAsk {
         name: text(&entry, "name").to_string(),
