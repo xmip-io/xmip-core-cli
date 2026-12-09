@@ -277,7 +277,7 @@ fn the_old_options_of_each_act_are_unknown_options() {
     ] {
         assert_eq!(
             refused(&[list, old]),
-            format!("'{old}' is not an xmip option. Try 'xmip help'."),
+            format!("'{old}' is not a xmip option. Try 'xmip help'."),
             "{list}"
         );
     }

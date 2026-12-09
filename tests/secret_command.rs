@@ -75,10 +75,10 @@ fn a_line_that_would_set_nothing_or_put_a_value_on_the_command_line_is_refused()
         &["secret", "partner-x", "--set", "--yes"],
         "--yes takes the action --act names",
     );
-    said(&["secret", "partner-x", "--retry"], "not an xmip option");
+    said(&["secret", "partner-x", "--retry"], "not a xmip option");
     said(
         &["secret", "partner-x", "--value", "x"],
-        "not an xmip option",
+        "not a xmip option",
     );
 }
 

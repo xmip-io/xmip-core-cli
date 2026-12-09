@@ -97,7 +97,7 @@ fn a_line_that_cannot_be_obeyed_is_said_so() {
             "--act names one action",
         ),
         ("subscriptions --yes", "--yes takes the action --act names"),
-        ("subscriptions --pause", "'--pause' is not an xmip option"),
+        ("subscriptions --pause", "'--pause' is not a xmip option"),
         ("subscriptions --name", "--name needs"),
         (
             "subscriptions --id 3",

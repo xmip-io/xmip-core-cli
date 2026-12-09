@@ -95,7 +95,7 @@ fn all() -> Vec<Tool> {
             vec![],
         ),
         tool(
-            ("status", "What an Xmip status code means."),
+            ("status", "What a Xmip status code means."),
             (Some("code"), true),
             vec![],
             vec![],
@@ -104,7 +104,7 @@ fn all() -> Vec<Tool> {
             (
                 "health",
                 "Health at and beneath a scope, worst first, with the rollup and the worst \
-                 leaf's evidence. scope is an Xmip URI, or a wildcard over the scopes that \
+                 leaf's evidence. scope is a Xmip URI, or a wildcard over the scopes that \
                  exist (* and ?).",
             ),
             (Some("scope"), true),

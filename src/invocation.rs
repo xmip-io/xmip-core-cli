@@ -207,7 +207,7 @@ impl Read {
             // A status code is zero or negative, so '-22' is a word, not an
             // option.
             _ if arg.starts_with('-') && arg.parse::<i32>().is_err() => {
-                return Err(format!("'{arg}' is not an xmip option. Try 'xmip help'."));
+                return Err(format!("'{arg}' is not a xmip option. Try 'xmip help'."));
             }
             _ => self.words.push(arg),
         }
@@ -229,7 +229,7 @@ impl Read {
         };
 
         let Some((command, fewest, most)) = Command::named(word) else {
-            return Err(format!("'{word}' is not an xmip command. Try 'xmip help'."));
+            return Err(format!("'{word}' is not a xmip command. Try 'xmip help'."));
         };
         let arguments = self.words.len() - 1;
 
