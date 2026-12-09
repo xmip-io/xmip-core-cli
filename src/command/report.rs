@@ -1,6 +1,6 @@
 //! `xmip report [name]`: every Report in one list, Xmip's own and each one a
 //! module adds (the Reports reading a cluster's file whole carried in by
-//! `operate::report`), each saying whether it is quick — it presents data that
+//! `operate::reports`), each saying whether it is quick — it presents data that
 //! already exists — or presents what a Quest probes first; one shown with
 //! the command that presents it or how it is opened; and one opened, read
 //! or its Quest probing a node's configuration (ADR-0072, amendments
@@ -146,12 +146,12 @@ enum Opened {
 // The runtime's answer to `act`, its records audited under the program the
 // arguments name, where they say, asked as the library every surface loads
 // asks it, the Reports reading a cluster's file whole carried in first
-// (`operate::report`).
+// (`operate::reports`).
 fn ask(act: &str, arguments: &Value) -> Result<String, String> {
     let audit =
         |program: &str, stated: Option<&Path>| ProgramAudit::new(program, FileSink::stated(stated));
 
-    operate::report::act(act, &arguments.to_string(), usize::MAX, &audit).map_err(|unanswered| {
+    operate::reports::act(act, &arguments.to_string(), usize::MAX, &audit).map_err(|unanswered| {
         match unanswered {
             runtime::report::Unanswered::Refused(said)
             | runtime::report::Unanswered::Failed(said) => said,
