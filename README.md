@@ -367,8 +367,10 @@ Ports its destination reaches, `send_ports` in a document (ADR-0013,
 amendment 2026-11-11) — state, picked-up, held and since. `xmip health`,
 `list` and `show` say on each record and row where its work came from and
 went, `from <from> → to <to>`, and a document's `from` and `to`, the
-runtime's words for the nearest thing the publication draws at or above it
-(`OperatorSurface::ends`; ADR-0052, amendment 2026-11-11). `xmip health`
+runtime's words for the scope where the publication draws it, else for the
+Receive Location, Subscription or Send Port drawn above it; nothing else
+beneath a node carries traffic or says either (`OperatorSurface::ends`;
+ADR-0052, amendments 2026-11-11 and 2026-12-09). `xmip health`
 says the cluster as every surface shows it, `cluster <short name>` and, in
 parentheses where the publisher names it, what a tooltip would carry; a
 document's `cluster` holds both, `shown` and `title` (`cluster_named`;
