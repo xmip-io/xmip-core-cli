@@ -14,7 +14,7 @@ mod noun_support;
 
 use std::sync::atomic::AtomicBool;
 
-use action::{SEND_PORT, SETTING, SendPortObject, SettingObject};
+use action::{IDENTITY, IdentityObject, SETTING, SettingObject};
 use configure::fixture::test_cluster;
 use observe::{
     DeadMessage, EventSubscription, FailedMessage, PauseState, Subscription, WorkProcessInstances,
@@ -312,23 +312,25 @@ fn acted(
 fn what_no_node_takes_is_previewed_greyed_and_never_asked() {
     let surface = surface();
     let node = node_scope(0);
-    let port = SendPortObject {
-        scope: format!("{node}/send/invoices"),
-        mood: "Fine".into(),
+    let subject = IdentityObject {
+        subject: "a data subject".into(),
     };
-    let pause = SEND_PORT.action("pause").expect("declared");
-    let selected = [Selected::of(&node, &port)];
+    let export = IDENTITY.action("export").expect("declared");
+    let selected = [Selected::of(&node, &subject)];
 
-    let (exit, said) = acted(&surface, pause.id, &selected, false);
+    let (exit, said) = acted(&surface, export.id, &selected, false);
     assert_eq!(exit, 0);
-    assert!(said.starts_with("Pause is not taken at a node: "), "{said}");
-    assert!(said.contains(&format!("no: {}", pause.says)), "{said}");
+    assert!(
+        said.starts_with("Export is not taken at a node: "),
+        "{said}"
+    );
+    assert!(said.contains(&format!("no: {}", export.says)), "{said}");
     assert!(!said.contains("add --yes"), "{said}");
 
-    let (exit, said) = acted(&surface, pause.id, &selected, true);
+    let (exit, said) = acted(&surface, export.id, &selected, true);
     assert_eq!(exit, 1);
     assert!(
-        said.starts_with("REFUSED: Pause is not taken at a node"),
+        said.starts_with("REFUSED: Export is not taken at a node"),
         "{said}"
     );
 
