@@ -6,7 +6,7 @@
 //! plainly which of three it is: listed, not listed — whether any wait is
 //! not known — or asked and not answered.
 
-use observe::ActionId;
+use action::ActionId;
 use operate::surface::OperatorSurface;
 use operate::surface::failed_message_list::FailedMessageList;
 

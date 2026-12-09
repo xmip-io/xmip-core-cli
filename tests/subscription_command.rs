@@ -81,7 +81,7 @@ fn the_line_is_the_query_and_the_act_an_option() {
     assert_eq!(asked.name.as_deref(), Some("edi"));
     assert_eq!(asked.sort.as_deref(), Some("held"));
     assert_eq!(asked.order.as_deref(), Some("descending"));
-    let named = parsed.act.and_then(observe::ActionId::declared);
+    let named = parsed.act.and_then(action::ActionId::declared);
     assert_eq!(
         named.map(|(of, action)| (of.word, action.name)),
         Some(("subscription", "Resume"))
@@ -241,7 +241,12 @@ fn an_action_is_previewed_on_what_the_query_selects_and_taken_only_with_yes() {
         in_order(&said, &["edi", &node, "paused", "no: already paused"]),
         "{said}"
     );
-    assert!(said.contains("add --yes"), "{said}");
+    // A snapshot takes no act, so its preview says why in place of --yes.
+    assert!(
+        said.contains(&format!("Nothing is taken here: {NOT_ACTED}")),
+        "{said}"
+    );
+    assert!(!said.contains("add --yes"), "{said}");
 
     let second = cluster.node_scope(1);
     let (exit, _, error) = run(

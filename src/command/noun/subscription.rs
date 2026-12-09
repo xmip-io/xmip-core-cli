@@ -6,7 +6,8 @@
 //! (`acting`). Which ones and in what order is `SubscriptionQuery`'s, the
 //! one every surface asks.
 
-use observe::{ActionId, Subscription};
+use action::ActionId;
+use observe::Subscription;
 use operate::surface::OperatorSurface;
 use operate::surface::english;
 use operate::surface::subscription_query::{self as query, SubscriptionQuery};

@@ -14,7 +14,7 @@ mod noun_support;
 
 use std::sync::atomic::AtomicBool;
 
-use observe::action::{SEND_PORT, SETTING, SendPortObject, SettingObject};
+use action::{SEND_PORT, SETTING, SendPortObject, SettingObject};
 use observe::{
     DeadMessage, EventSubscription, FailedMessage, PauseState, Subscription, WorkProcessInstances,
 };
@@ -135,6 +135,7 @@ fn a_preview_without_yes_asks_no_node() {
         let read = document(&said);
         assert_eq!(read["acted"], false, "{list}");
         assert_eq!(read["applies"], applies.len(), "{list}");
+        assert_eq!(read["declines"], "", "{list}: a surface that asks nodes");
     }
     assert!(surface.asked.lock().expect("asked").is_empty());
 }
@@ -246,7 +247,7 @@ fn the_old_options_of_each_act_are_unknown_options() {
 /// `action` on `selected` over `surface` with `yes`: exit and output.
 fn acted(
     surface: &FakeSurface,
-    action: observe::ActionId,
+    action: action::ActionId,
     selected: &[Selected],
     yes: bool,
 ) -> (i32, String) {

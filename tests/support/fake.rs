@@ -7,7 +7,8 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use observe::{ActionId, Count, Counted, DeadMessage, EventSubscription, Health, HealthRecord};
+use action::ActionId;
+use observe::{Count, Counted, DeadMessage, EventSubscription, Health, HealthRecord};
 use observe::{Subscription, WorkProcessInstances};
 use operate::surface::acted::{ActOutcome, Acted, ScopeAction, ScopeOperation};
 use operate::surface::failed_message_list::FailedMessageList;

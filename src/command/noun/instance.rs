@@ -17,7 +17,8 @@
 //! failed in the queues selected, or, with `--instance`, on the one Journey
 //! that failed it (ADR-0052, amendment 2026-12-09).
 
-use observe::{ActionId, WorkProcessInstance, WorkProcessInstances};
+use action::ActionId;
+use observe::{WorkProcessInstance, WorkProcessInstances};
 use operate::surface::OperatorSurface;
 use operate::surface::english;
 use operate::surface::instance_heading::InstanceHeading;

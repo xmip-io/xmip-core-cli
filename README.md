@@ -349,10 +349,10 @@ An action belongs to the type of an object, never to a list (ADR-0052,
 amendment 2026-12-09): a Subscription declares Pause and Resume, an Event
 subscription Pause, Resume and Remove, a Message in the Dead Message Queue
 Replay, and a Journey that failed Resume and Dismiss, once, in
-`observe::action`, the declarations every surface reads. Each list that
+`xmip-core-action`, the declarations every surface reads. Each list that
 holds objects of one type takes `--act <action>`, the action's name in any
 case, looked up on that type (`ObjectType::action`); the type of each list
-is that of the trait its objects implement (`observe::Actionable`), so the
+is that of the trait its objects implement (`action::Actionable`), so the
 command line keeps no table of its own. An action the type does not declare
 is REFUSED, naming its actions, exit 2. Retry is no action: a failed
 Journey is resumed, and `--retry`, like `--pause`, `--resume`, `--remove`,
@@ -372,10 +372,15 @@ a confirmation asks — `Pause 2 of the 3 Subscriptions selected? 1 does not
 apply.` — then each object, its node, the state it was listed in and
 whether the action applies to it, and why not where it does not, and exits
 0; under `--json` the preview is one document — `type`, `action`, `kind`,
-`asks`, `acted` false, and `objects`, each with `node`, `target`, `state`,
-`applies` and `said`. An action no node takes — one changed in
+`asks`, `acted` false, `declines`, and `objects`, each with `node`,
+`target`, `state`, `applies` and `said`. Over a surface that declines every
+act — a snapshot, which is never acted on — the preview ends with
+`Nothing is taken here:` and why, in place of how to take it, and
+`declines` says the same; it is empty where the action is asked at a node's
+door (`OperatorSurface::declines`, the capability every surface reads to
+offer no act it would only decline). An action no node takes — one changed in
 `cluster.xmip`, or not yet available — applies to none, each greyed in its
-own words (`observe::action::preview`, the words every surface greys in).
+own words (`action::preview`, the words every surface greys in).
 With `--yes` the action is taken on those it applies to in one ask of the
 surface (`OperatorSurface::act`), which asks each node once with all of its
 own, each object carrying the state it was listed in, so its node refuses

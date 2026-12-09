@@ -6,7 +6,8 @@
 //! (`acting`). Which entries and in what order is `DeadMessageQuery`'s,
 //! the one every surface asks.
 
-use observe::{ActionId, DeadMessage};
+use action::ActionId;
+use observe::DeadMessage;
 use operate::surface::OperatorSurface;
 use operate::surface::dead_message_query::{self as query, DeadMessageQuery};
 

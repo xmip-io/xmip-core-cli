@@ -2,14 +2,15 @@
 //! `event-subscriptions`, `subscriptions`, `dead-messages` and `message`, a
 //! Work Process's `instances`, and a node's `secret`. The action — `--act
 //! <action>`, its word looked up on the type of the objects the list holds
-//! (`observe::action`; ADR-0052, amendment 2026-12-09: an action belongs to
+//! (`xmip-core-action`; ADR-0052, amendment 2026-12-09: an action belongs to
 //! the type of an object, never to a list) — previewed, and taken with
 //! `--yes`; `--set`, a secret's; each list's own selector, `--id`,
 //! `--name`, `--message` or `--instance`; and which of audit's words each
 //! takes.
 
-use observe::action::{Action, Actionable, ObjectType};
-use observe::{ActionId, DeadMessage, EventSubscription, FailedMessage, Subscription};
+use action::ActionId;
+use action::{Action, Actionable, ObjectType};
+use observe::{DeadMessage, EventSubscription, FailedMessage, Subscription};
 
 use crate::command::Command;
 
@@ -149,7 +150,7 @@ pub fn take_act(
 
 /// The type of the objects `command` lists, where it lists objects an
 /// action is taken on: each list's own, by the trait its objects implement
-/// (`observe::Actionable`). An Instance has no action of its own: what
+/// (`action::Actionable`). An Instance has no action of its own: what
 /// `instances` acts on are the Journeys of the Messages that failed in its
 /// Work Process's queue, as `message` does.
 #[must_use]

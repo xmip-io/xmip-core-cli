@@ -67,7 +67,7 @@ fn the_journey_is_the_argument_its_node_the_location_and_the_action_an_option() 
     assert_eq!(parsed.command, Command::Message);
     assert_eq!(parsed.argument, "j-1");
     assert_eq!(parsed.location.as_deref(), Some(sending.port.as_str()));
-    let named = parsed.act.and_then(observe::ActionId::declared);
+    let named = parsed.act.and_then(action::ActionId::declared);
     assert_eq!(
         named.map(|(of, action)| (of.word, action.name)),
         Some(("journey", "Dismiss"))
@@ -77,7 +77,7 @@ fn the_journey_is_the_argument_its_node_the_location_and_the_action_an_option() 
     let resume = line(&["message", "j-1", "--act", "resume"]).act;
     assert_eq!(
         resume
-            .and_then(observe::ActionId::declared)
+            .and_then(action::ActionId::declared)
             .map(|(_, action)| action.name),
         Some("Resume")
     );

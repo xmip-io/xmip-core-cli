@@ -12,7 +12,7 @@ pub mod noun_arguments;
 pub mod report_arguments;
 pub mod secret_arguments;
 
-use observe::ActionId;
+use action::ActionId;
 use operate::surface::choice::SurfaceLine;
 use operate::surface::listener::{local_refusal, remote_refusal};
 

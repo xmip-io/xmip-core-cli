@@ -7,7 +7,8 @@
 //! subscription's (`acting`). Which ones and in what order is
 //! `EventSubscriptionQuery`'s, the one every surface asks.
 
-use observe::{ActionId, EventSubscription, Unheard};
+use action::ActionId;
+use observe::{EventSubscription, Unheard};
 use operate::surface::OperatorSurface;
 use operate::surface::english;
 use operate::surface::event_subscription_query::{self as query, EventSubscriptionQuery};

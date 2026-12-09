@@ -84,7 +84,7 @@ fn the_line_is_the_query_and_replay_an_option() {
     assert_eq!(asked.message.as_deref(), Some("m-2"));
     assert_eq!(asked.sort.as_deref(), Some("declines"));
     assert_eq!(asked.order.as_deref(), Some("descending"));
-    let named = parsed.act.and_then(observe::ActionId::declared);
+    let named = parsed.act.and_then(action::ActionId::declared);
     assert_eq!(
         named.map(|(of, action)| (of.word, action.name)),
         Some(("message", "Replay"))

@@ -6,8 +6,8 @@
 //! once; then what came of each object. Every object carries the state it
 //! was listed in, so the node that owns it refuses where it moved since.
 
-use observe::action::preview::{self, Found, Preview};
-use observe::{ActionId, Actionable};
+use action::preview::{self, Found, Preview};
+use action::{ActionId, Actionable};
 use operate::surface::acted::{ActOutcome, Acted};
 use operate::surface::{Asked, OperatorSurface};
 
@@ -79,23 +79,26 @@ pub fn over(
     if yes {
         taken(surface, &seen, selected, (who, json), to)
     } else {
-        previewed(&surface.source(), &seen, selected, json, to)
+        previewed(surface, &seen, selected, json, to)
     }
 }
 
-/// The preview, and nothing taken.
+/// The preview, and nothing taken; over a surface that declines every act
+/// — a snapshot — why, in place of how to take it.
 fn previewed(
-    source: &str,
+    surface: &dyn OperatorSurface,
     seen: &Preview,
     selected: &[Selected],
     json: bool,
     to: &mut Writers<'_>,
 ) -> i32 {
+    let declines = surface.declines();
     if json {
         let text = Json::document(|json| {
-            opening(json, source, seen);
+            opening(json, &surface.source(), seen);
             json.string("asks", &seen.asks);
             json.boolean("acted", false);
+            json.string("declines", declines.as_deref().unwrap_or_default());
             json.number("selected", count(selected.len()));
             json.number("applies", count(seen.acts()));
             json.array("objects", |json| {
@@ -134,7 +137,9 @@ fn previewed(
         }));
         text_table::write(to.output, "  ", &rows);
     }
-    if seen.acts() > 0 {
+    if let Some(why) = declines {
+        crate::say(to.output, &format!("Nothing is taken here: {why}"));
+    } else if seen.acts() > 0 {
         crate::say(
             to.output,
             &format!(
