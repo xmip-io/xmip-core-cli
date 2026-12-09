@@ -1,8 +1,10 @@
 //! `xmip instances`: the line names a Work Process and where, and opens one
 //! Instance with `--instance`; the list says each Instance's state, what it
 //! waits for, its keys and values, and the Messages that failed in its
-//! queue with the act that retries one, as text and as a document; an
-//! Instance takes no act (ADR-0066, amendment 2026-11-25; open problem 192).
+//! queue with the action that resumes one, as text and as a document; an
+//! Instance declares no action, so --act takes a Journey's on the Journeys
+//! that failed there (ADR-0066, amendment 2026-11-25; ADR-0052, amendment
+//! 2026-12-09).
 
 #[path = "support/noun.rs"]
 mod noun_support;
@@ -57,7 +59,7 @@ fn published() -> (TestCluster, Published) {
 }
 
 #[test]
-fn the_line_names_the_work_process_where_and_the_instance_and_takes_no_act() {
+fn the_line_names_the_work_process_where_and_the_instance_and_a_journey_s_action() {
     let cluster = test_cluster();
     let location = cluster.node_scope(0);
     let parsed = line(&[
@@ -78,9 +80,12 @@ fn the_line_names_the_work_process_where_and_the_instance_and_takes_no_act() {
 
     assert_eq!(
         refused(&["instances", "--retry"]),
-        "--retry only applies to 'message'."
+        "'--retry' is not an xmip option. Try 'xmip help'."
     );
-    assert!(refused(&["instances", "--pause"]).contains("an Instance takes no act"));
+    assert!(
+        refused(&["instances", "--act", "pause"])
+            .contains("'pause' is no action of a Journey; its actions are Resume, Dismiss")
+    );
     assert_eq!(
         refused(&["message", "--instance", "i-1"]),
         "--instance only applies to 'instances'."
@@ -89,7 +94,7 @@ fn the_line_names_the_work_process_where_and_the_instance_and_takes_no_act() {
 }
 
 #[test]
-fn the_list_says_each_instance_and_the_failed_messages_with_the_act_that_retries_one() {
+fn the_list_says_each_instance_and_the_failed_messages_with_the_action_that_resumes_one() {
     let (cluster, published) = published();
     let surface = published.surface();
     let (exit, output, error) = run(&surface, &line(&["instances"]), "");
@@ -111,7 +116,9 @@ fn the_list_says_each_instance_and_the_failed_messages_with_the_act_that_retries
     );
     assert!(in_order(&output, &["FAILED", "j-1", "place 7"]), "{output}");
     assert!(
-        output.contains(&format!("xmip message j-1 --retry --location {node}")),
+        output.contains(&format!(
+            "xmip message j-1 --location {node} --act resume|dismiss"
+        )),
         "{output}"
     );
 
@@ -157,9 +164,52 @@ fn the_list_as_a_document_and_one_instance_opened_with_its_history() {
         failed.contains("threw offline: the unit cannot reach its stock"),
         "{failed}"
     );
-    assert!(failed.contains("xmip message j-1 --retry"), "{failed}");
+    assert!(failed.contains("xmip message j-1 --location"), "{failed}");
 
     let (exit, _, error) = run(&surface, &line(&["instances", "--instance", "none"]), "");
+    assert_eq!(exit, 1);
+    assert!(error.starts_with("REFUSED: no Instance none"), "{error}");
+}
+
+#[test]
+fn an_action_on_instances_takes_the_journeys_that_failed_there_or_the_one_that_failed_one() {
+    let (cluster, published) = published();
+    let surface = published.surface();
+    let node = cluster.node_scope(0);
+
+    let (exit, said, error) = run(&surface, &line(&["instances", "--act", "resume"]), "");
+    assert_eq!((exit, error.as_str()), (0, ""));
+    assert!(said.starts_with("Resume the Journey 'j-1'?"), "{said}");
+    assert!(in_order(&said, &["j-1", &node, "Failed", "yes"]), "{said}");
+
+    let (exit, said, _) = run(
+        &surface,
+        &line(&["instances", "--instance", "i-1", "--act", "dismiss"]),
+        "",
+    );
+    assert_eq!(exit, 0);
+    assert!(said.starts_with("Dismiss: no "), "{said}");
+
+    let (exit, _, error) = run(
+        &surface,
+        &line(&[
+            "instances",
+            "--instance",
+            "i-2",
+            "--act",
+            "dismiss",
+            "--yes",
+        ]),
+        "",
+    );
+    assert_eq!(exit, 1);
+    assert!(error.starts_with("REFUSED: Journey 'j-1' on "), "{error}");
+
+    let (exit, _, error) = run(
+        &surface,
+        &line(&["instances", "--instance", "none", "--act", "resume"]),
+        "",
+    );
     assert_eq!(exit, 1);
     assert!(error.starts_with("REFUSED: no Instance none"), "{error}");
 }

@@ -1,7 +1,7 @@
-//! `xmip subscriptions`: the line is the query and the act an option; the
-//! list says each Subscription as text and as a document; an act names one
-//! or is refused before any node is asked; an act its node has not taken
-//! yet is said ASKED and is no failure.
+//! `xmip subscriptions`: the line is the query and the action an option;
+//! the list says each Subscription as text and as a document; an action is
+//! previewed on what the query selects and taken with --yes; an act its
+//! node has not taken yet is said ASKED and is no failure.
 
 #[path = "support/fake.rs"]
 mod fake;
@@ -9,11 +9,10 @@ mod fake;
 mod noun_support;
 
 use configure::fixture::{TestCluster, test_cluster};
-use observe::{Act, PauseState, Subscription};
+use observe::{PauseState, Subscription};
 use operate::surface::acted::ActOutcome;
 use operate::surface::snapshot::NOT_ACTED;
 use xmip_core_cli::command::Command;
-use xmip_core_cli::invocation::noun_arguments::CONFIGURED;
 
 use fake::FakeSurface;
 use noun_support::{Published, document, in_order, line, refused, run};
@@ -68,7 +67,8 @@ fn the_line_is_the_query_and_the_act_an_option() {
         "held",
         "--order",
         "descending",
-        "--resume",
+        "--act",
+        "Resume",
         "--who",
         "alice",
     ]);
@@ -81,14 +81,23 @@ fn the_line_is_the_query_and_the_act_an_option() {
     assert_eq!(asked.name.as_deref(), Some("edi"));
     assert_eq!(asked.sort.as_deref(), Some("held"));
     assert_eq!(asked.order.as_deref(), Some("descending"));
-    assert_eq!(parsed.act, Some(Act::Resume));
+    let named = parsed.act.and_then(observe::ActionId::declared);
+    assert_eq!(
+        named.map(|(of, action)| (of.word, action.name)),
+        Some(("subscription", "Resume"))
+    );
     assert_eq!(parsed.who.as_deref(), Some("alice"));
 }
 
 #[test]
 fn a_line_that_cannot_be_obeyed_is_said_so() {
     for (said, expected) in [
-        ("subscriptions --pause --resume", "one act"),
+        (
+            "subscriptions --act pause --act resume",
+            "--act names one action",
+        ),
+        ("subscriptions --yes", "--yes takes the action --act names"),
+        ("subscriptions --pause", "'--pause' is not an xmip option"),
         ("subscriptions --name", "--name needs"),
         (
             "subscriptions --id 3",
@@ -99,8 +108,8 @@ fn a_line_that_cannot_be_obeyed_is_said_so() {
             "--name only applies to 'subscriptions'",
         ),
         (
-            "list --pause",
-            "--pause only applies to 'event-subscriptions',",
+            "list --act pause",
+            "--act only applies to 'event-subscriptions',",
         ),
         (
             "subscriptions --program xmip",
@@ -115,7 +124,7 @@ fn a_line_that_cannot_be_obeyed_is_said_so() {
 }
 
 #[test]
-fn remove_is_refused_in_words_because_the_configuration_adds_and_removes_it() {
+fn remove_is_refused_naming_the_actions_a_subscription_declares() {
     let cluster = test_cluster();
     let location = cluster.node_scope(0);
     let problem = refused(&[
@@ -124,11 +133,14 @@ fn remove_is_refused_in_words_because_the_configuration_adds_and_removes_it() {
         &location,
         "--name",
         "edi",
-        "--remove",
+        "--act",
+        "remove",
     ]);
 
-    assert!(problem.starts_with("REFUSED"), "{problem}");
-    assert!(problem.contains(CONFIGURED), "{problem}");
+    assert_eq!(
+        problem,
+        "REFUSED: 'remove' is no action of a Subscription; its actions are Pause, Resume"
+    );
 }
 
 #[test]
@@ -214,13 +226,22 @@ fn the_pattern_drills_and_the_sort_orders() {
 }
 
 #[test]
-fn an_act_names_one_subscription_or_is_refused_before_any_node_is_asked() {
+fn an_action_is_previewed_on_what_the_query_selects_and_taken_only_with_yes() {
     let (cluster, published) = published();
     let surface = published.surface();
+    let node = format!("{}/node/{}", cluster.scope(), cluster.node(0).name);
 
-    let (exit, _, error) = run(&surface, &line(&["subscriptions", "--pause"]), "");
-    assert_eq!(exit, 2);
-    assert!(error.starts_with("REFUSED"), "{error}");
+    let (exit, said, error) = run(&surface, &line(&["subscriptions", "--act", "pause"]), "");
+    assert_eq!((exit, error.as_str()), (0, ""));
+    assert!(
+        said.starts_with("Pause 2 of the 3 Subscriptions selected? 1 does not apply."),
+        "{said}"
+    );
+    assert!(
+        in_order(&said, &["edi", &node, "paused", "no: already paused"]),
+        "{said}"
+    );
+    assert!(said.contains("add --yes"), "{said}");
 
     let second = cluster.node_scope(1);
     let (exit, _, error) = run(
@@ -231,12 +252,17 @@ fn an_act_names_one_subscription_or_is_refused_before_any_node_is_asked() {
             &second,
             "--name",
             "edi",
-            "--pause",
+            "--act",
+            "pause",
+            "--yes",
         ]),
         "",
     );
     assert_eq!(exit, 1);
-    assert!(error.contains("no Subscription 'edi'"), "{error}");
+    assert!(
+        error.starts_with("REFUSED: Pause: no Subscriptions selected."),
+        "{error}"
+    );
 
     let first = cluster.node_scope(0);
     let (exit, _, error) = run(
@@ -247,7 +273,9 @@ fn an_act_names_one_subscription_or_is_refused_before_any_node_is_asked() {
             &first,
             "--name",
             "edi",
-            "--resume",
+            "--act",
+            "resume",
+            "--yes",
             "--who",
             "alice",
         ]),
@@ -255,7 +283,9 @@ fn an_act_names_one_subscription_or_is_refused_before_any_node_is_asked() {
     );
     assert_eq!(exit, 1);
     assert!(
-        error.starts_with(&format!("REFUSED: {NOT_ACTED}")),
+        error.starts_with(&format!(
+            "REFUSED: Subscription 'edi' on {node}: {NOT_ACTED}"
+        )),
         "{error}"
     );
 }
@@ -280,38 +310,33 @@ fn an_act_its_node_did_not_take_yet_is_said_asked_and_is_no_failure() {
     let mut surface = FakeSurface::new(Vec::new());
     surface.listed = vec![orders];
     surface.acted = (ActOutcome::Asked, sentence.clone());
+    let pause: [&str; 8] = [
+        "subscriptions",
+        "--location",
+        &node,
+        "--name",
+        "edi",
+        "--act",
+        "pause",
+        "--yes",
+    ];
 
-    let (exit, said, error) = run(
-        &surface,
-        &line(&[
-            "subscriptions",
-            "--location",
-            &node,
-            "--name",
-            "edi",
-            "--pause",
-        ]),
-        "",
-    );
+    let (exit, said, error) = run(&surface, &line(&pause), "");
     assert_eq!(exit, 0);
     assert_eq!(error, "");
-    assert!(said.starts_with(&format!("ASKED. {sentence}")), "{said}");
-
-    let (exit, said, _) = run(
-        &surface,
-        &line(&[
-            "subscriptions",
-            "--location",
-            &node,
-            "--name",
-            "edi",
-            "--pause",
-            "--json",
-        ]),
-        "",
+    assert!(
+        said.starts_with(&format!("ASKED. Subscription 'edi' on {node}: {sentence}")),
+        "{said}"
     );
+
+    let mut json = pause.to_vec();
+    json.push("--json");
+    let (exit, said, _) = run(&surface, &line(&json), "");
     assert_eq!(exit, 0);
     let read = document(&said);
-    assert_eq!(read["outcome"], "asked");
-    assert_eq!(read["applied"], false);
+    assert_eq!(read["acted"], true);
+    assert_eq!(read["results"][0]["outcome"], "asked");
+    assert_eq!(read["results"][0]["applied"], false);
+    assert_eq!(read["results"][0]["type"], "subscription");
+    assert_eq!(read["results"][0]["action"], "Pause");
 }

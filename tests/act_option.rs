@@ -1,0 +1,309 @@
+//! `--act <action>` on every list of objects (ADR-0052, amendment
+//! 2026-12-09), over a surface a test writes: the action is looked up on
+//! the type of what the list holds and refused naming its actions where
+//! the type does not declare it; without `--yes` it is previewed and
+//! nothing is asked; with `--yes` the surface is asked once, carrying
+//! every object it applies to with the state it was listed in; what no
+//! node takes is greyed and never asked; the old per-act options are
+//! unknown options.
+
+#[path = "support/fake.rs"]
+mod fake;
+#[path = "support/noun.rs"]
+mod noun_support;
+
+use std::sync::atomic::AtomicBool;
+
+use observe::action::{SEND_PORT, SETTING, SendPortObject, SettingObject};
+use observe::{
+    DeadMessage, EventSubscription, FailedMessage, PauseState, Subscription, WorkProcessInstances,
+};
+use operate::surface::Asked;
+use operate::surface::acted::ActOutcome;
+use operate::surface::failed_message_list::{FailedMessageList, FailedPort};
+use xmip_core_cli::command::noun::acting::{self, Selected};
+use xmip_core_cli::run::Writers;
+
+use fake::FakeSurface;
+use noun_support::{document, line, refused, run};
+
+const NODE: &str = "xmip:///CL1/node/N1";
+const OTHER: &str = "xmip:///CL1/node/N2";
+
+/// A fake listing two objects of every type, on two nodes: one an action
+/// applies to and, for the paused, one it does not.
+fn surface() -> FakeSurface {
+    let mut surface = FakeSurface::new(Vec::new());
+    let subscription = |node: &str, name: &str, state| Subscription {
+        node: node.into(),
+        name: name.into(),
+        state,
+        ..Subscription::default()
+    };
+    surface.listed = vec![
+        subscription(NODE, "orders", PauseState::Active),
+        subscription(OTHER, "edi", PauseState::Paused),
+    ];
+    let event = |node: &str, id, state| EventSubscription {
+        node: node.into(),
+        id,
+        state,
+        ..EventSubscription::default()
+    };
+    surface.events = vec![
+        event(NODE, 1, PauseState::Active),
+        event(OTHER, 2, PauseState::Paused),
+    ];
+    let dead = |node: &str, message: &str| DeadMessage {
+        node: node.into(),
+        message: message.into(),
+        ..DeadMessage::default()
+    };
+    surface.dead = vec![dead(NODE, "m-1"), dead(OTHER, "m-2")];
+    let failed = |journey: &str| FailedMessage {
+        journey: journey.into(),
+        ..FailedMessage::default()
+    };
+    surface.failed = FailedMessageList::listed(vec![FailedPort {
+        node: NODE.into(),
+        send_port: "invoices".into(),
+        count: 2,
+        next: None,
+        messages: vec![failed("j-1"), failed("j-2")],
+        blocked: false,
+    }]);
+    surface.instances = vec![WorkProcessInstances {
+        node: OTHER.into(),
+        work_process: "orders".into(),
+        failed_count: 1,
+        failed: vec![failed("j-3")],
+        ..WorkProcessInstances::default()
+    }];
+    surface.acted = (ActOutcome::Taken, "done".into());
+    surface
+}
+
+/// Each list, an action of its type, and the objects with the state each
+/// is asked with where the action applies to it.
+fn lists() -> [(&'static str, &'static str, Vec<Asked>); 5] {
+    let asked = |node: &str, target: &str, expected: &str| Asked {
+        node: node.into(),
+        target: target.into(),
+        expected: expected.into(),
+    };
+    [
+        (
+            "subscriptions",
+            "pause",
+            vec![asked(NODE, "orders", "active")],
+        ),
+        (
+            "event-subscriptions",
+            "resume",
+            vec![asked(OTHER, "2", "paused")],
+        ),
+        (
+            "dead-messages",
+            "replay",
+            vec![
+                asked(NODE, "m-1", "no Journey"),
+                asked(OTHER, "m-2", "no Journey"),
+            ],
+        ),
+        (
+            "message",
+            "dismiss",
+            vec![asked(NODE, "j-1", "Failed"), asked(NODE, "j-2", "Failed")],
+        ),
+        ("instances", "resume", vec![asked(OTHER, "j-3", "Failed")]),
+    ]
+}
+
+#[test]
+fn a_preview_without_yes_asks_no_node() {
+    let surface = surface();
+    for (list, action, applies) in lists() {
+        let (exit, said, error) = run(&surface, &line(&[list, "--act", action]), "");
+        assert_eq!((exit, error.as_str()), (0, ""), "{list}");
+        assert!(said.contains("add --yes"), "{list}: {said}");
+        for one in &applies {
+            assert!(said.contains(&one.target), "{list}: {said}");
+        }
+
+        let (exit, said, _) = run(&surface, &line(&[list, "--act", action, "--json"]), "");
+        assert_eq!(exit, 0, "{list}");
+        let read = document(&said);
+        assert_eq!(read["acted"], false, "{list}");
+        assert_eq!(read["applies"], applies.len(), "{list}");
+    }
+    assert!(surface.asked.lock().expect("asked").is_empty());
+}
+
+#[test]
+fn yes_asks_the_surface_once_with_every_object_the_action_applies_to() {
+    for (list, action, applies) in lists() {
+        let surface = surface();
+        let (exit, said, error) = run(
+            &surface,
+            &line(&[list, "--act", action, "--yes", "--who", "alice"]),
+            "",
+        );
+
+        let asked = surface.asked.lock().expect("asked");
+        assert_eq!(asked.len(), 1, "{list}: one call");
+        let (id, objects, who) = &asked[0];
+        let declared = id.declared().map(|(_, declared)| declared.word());
+        assert_eq!(declared.as_deref(), Some(action), "{list}");
+        assert_eq!(objects, &applies, "{list}");
+        assert_eq!(who, "alice", "{list}");
+
+        let taken = said.lines().filter(|one| one.starts_with("OK. ")).count();
+        assert_eq!(taken, applies.len(), "{list}: {said}");
+        // Where one listed does not apply, it is said not asked: exit 1.
+        let skipped = error
+            .lines()
+            .filter(|one| one.contains("not asked: "))
+            .count();
+        assert_eq!(exit, i32::from(skipped > 0), "{list}: {error}");
+    }
+}
+
+#[test]
+fn yes_as_a_document_says_a_result_for_every_object() {
+    let surface = surface();
+    let (exit, said, _) = run(
+        &surface,
+        &line(&["subscriptions", "--act", "pause", "--yes", "--json"]),
+        "",
+    );
+    assert_eq!(exit, 1, "edi is paused already");
+    let read = document(&said);
+    let results = read["results"].as_array().expect("results");
+    assert_eq!(results.len(), 2);
+    for one in results {
+        assert_eq!(one["type"], "subscription");
+        assert_eq!(one["action"], "Pause");
+    }
+    let outcome = |target: &str| {
+        results
+            .iter()
+            .find(|one| one["target"] == target)
+            .map(|one| one["outcome"].clone())
+    };
+    assert_eq!(outcome("orders"), Some("taken".into()));
+    assert_eq!(outcome("edi"), Some("refused".into()));
+}
+
+#[test]
+fn an_action_the_type_does_not_declare_is_refused_naming_its_actions() {
+    for (said, expected) in [
+        (
+            "subscriptions --act remove",
+            "REFUSED: 'remove' is no action of a Subscription; its actions are Pause, Resume",
+        ),
+        (
+            "event-subscriptions --act replay",
+            "REFUSED: 'replay' is no action of an Event subscription; its actions are Pause, \
+             Resume, Remove",
+        ),
+        (
+            "dead-messages --act resume",
+            "REFUSED: 'resume' is no action of a Message; its actions are Replay",
+        ),
+        (
+            "message --act retry",
+            "REFUSED: 'retry' is no action of a Journey; its actions are Resume, Dismiss",
+        ),
+        (
+            "instances --act pause",
+            "REFUSED: 'pause' is no action of a Journey; its actions are Resume, Dismiss",
+        ),
+    ] {
+        let words: Vec<&str> = said.split(' ').collect();
+        assert_eq!(refused(&words), expected, "{said}");
+    }
+}
+
+#[test]
+fn the_old_options_of_each_act_are_unknown_options() {
+    for (list, old) in [
+        ("subscriptions", "--pause"),
+        ("subscriptions", "--resume"),
+        ("event-subscriptions", "--remove"),
+        ("dead-messages", "--replay"),
+        ("message", "--retry"),
+        ("message", "--dismiss"),
+        ("instances", "--retry"),
+    ] {
+        assert_eq!(
+            refused(&[list, old]),
+            format!("'{old}' is not an xmip option. Try 'xmip help'."),
+            "{list}"
+        );
+    }
+}
+
+/// `action` on `selected` over `surface` with `yes`: exit and output.
+fn acted(
+    surface: &FakeSurface,
+    action: observe::ActionId,
+    selected: &[Selected],
+    yes: bool,
+) -> (i32, String) {
+    let (mut output, mut error) = (Vec::new(), Vec::new());
+    let stop = AtomicBool::new(false);
+    let exit = acting::over(
+        surface,
+        action,
+        selected,
+        ("alice", yes, false),
+        &mut Writers {
+            output: &mut output,
+            error: &mut error,
+            input: &mut std::io::empty(),
+            stop: &stop,
+        },
+    );
+    let said = String::from_utf8([output, error].concat()).expect("UTF-8");
+    (exit, said)
+}
+
+#[test]
+fn what_no_node_takes_is_previewed_greyed_and_never_asked() {
+    let surface = surface();
+    let port = SendPortObject {
+        scope: format!("{NODE}/send/invoices"),
+        mood: "Fine".into(),
+    };
+    let pause = SEND_PORT.action("pause").expect("declared");
+    let selected = [Selected::of(NODE, &port)];
+
+    let (exit, said) = acted(&surface, pause.id, &selected, false);
+    assert_eq!(exit, 0);
+    assert!(said.starts_with("Pause is not taken at a node: "), "{said}");
+    assert!(said.contains(&format!("no: {}", pause.says)), "{said}");
+    assert!(!said.contains("add --yes"), "{said}");
+
+    let (exit, said) = acted(&surface, pause.id, &selected, true);
+    assert_eq!(exit, 1);
+    assert!(
+        said.starts_with("REFUSED: Pause is not taken at a node"),
+        "{said}"
+    );
+
+    let setting = SettingObject {
+        key: "tuning.failed_window".into(),
+        value: "100".into(),
+    };
+    let configure = SETTING.action("configure").expect("declared");
+    let (exit, said) = acted(
+        &surface,
+        configure.id,
+        &[Selected::of(NODE, &setting)],
+        false,
+    );
+    assert_eq!(exit, 0);
+    assert!(said.contains(&format!("no: {}", configure.says)), "{said}");
+
+    assert!(surface.asked.lock().expect("asked").is_empty());
+}

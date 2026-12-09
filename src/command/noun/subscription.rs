@@ -2,15 +2,16 @@
 //! route by (ADR-0013, amendment 2026-09-30; ADR-0052) — each one's name,
 //! the cluster, the node, its filter, where it leads, the Send Ports it
 //! reaches, its state, what it picked up, what it holds and since — and
-//! pause or resume on the one an act names. Which ones and in what order is
-//! `SubscriptionQuery`'s, the one every surface asks.
+//! the action `--act` names on those the query selects, a Subscription's
+//! (`acting`). Which ones and in what order is `SubscriptionQuery`'s, the
+//! one every surface asks.
 
-use observe::{Act, Noun, Subscription};
+use observe::{ActionId, Subscription};
 use operate::surface::OperatorSurface;
 use operate::surface::english;
-use operate::surface::scope_tree;
 use operate::surface::subscription_query::{self as query, SubscriptionQuery};
 
+use crate::command::noun::acting;
 use crate::command::noun::{self, age, count};
 use crate::invocation::NounAsk;
 use crate::json::Json;
@@ -46,13 +47,13 @@ pub fn query(asked: &NounAsk) -> SubscriptionQuery {
     }
 }
 
-/// List what `asked` selects over `surface`, or take `act` on the one it
-/// names, as `who`.
+/// List what `asked` selects over `surface`; or preview `act` on what it
+/// selects, and take it as `who` where `yes`.
 pub fn over(
     surface: &dyn OperatorSurface,
     asked: &SubscriptionQuery,
-    act: Option<Act>,
-    (who, json): (&str, bool),
+    act: Option<ActionId>,
+    (who, yes, json): (&str, bool, bool),
     to: &mut Writers<'_>,
 ) -> i32 {
     let chosen = match asked.apply(&surface.subscriptions()) {
@@ -61,7 +62,14 @@ pub fn over(
     };
 
     match act {
-        Some(act) => taken(surface, asked, &chosen, (act, who), json, to),
+        Some(action) => acting::on(
+            surface,
+            action,
+            &chosen,
+            |one| &one.node,
+            (who, yes, json),
+            to,
+        ),
         None => listed(surface, &chosen, json, to),
     }
 }
@@ -148,70 +156,4 @@ fn row(entry: &Subscription) -> Vec<String> {
         english::figure(Some(entry.held)),
         age(entry.since_unix_nanos),
     ]
-}
-
-// An act names one Subscription: a node, by --location, and its name, by
-// --name. Anything else is refused before the node is asked.
-fn taken(
-    surface: &dyn OperatorSurface,
-    asked: &SubscriptionQuery,
-    chosen: &[Subscription],
-    (act, who): (Act, &str),
-    json: bool,
-    to: &mut Writers<'_>,
-) -> i32 {
-    let name = asked.name.as_deref().filter(|name| !name.is_empty());
-    let location = asked
-        .location
-        .as_deref()
-        .filter(|location| !location.is_empty());
-
-    let (Some(name), Some(location)) = (name, location) else {
-        return refused_unnamed(act, to);
-    };
-    if scope_tree::node(location).is_empty() {
-        return refused_unnamed(act, to);
-    }
-
-    let mut on = chosen
-        .iter()
-        .filter(|entry| scope_tree::beneath(location, &entry.node));
-    let (Some(one), None) = (on.next(), on.next()) else {
-        crate::say(
-            to.error,
-            &format!(
-                "REFUSED: no Subscription '{name}' is listed on {location}; no Xmip Application \
-                 draws it there."
-            ),
-        );
-        return 1;
-    };
-
-    let acted = surface.act(&one.node, Noun::Subscription, &one.name, act, who);
-
-    if json {
-        noun::document(
-            &acted,
-            act,
-            |json| {
-                json.string("node", &one.node);
-                json.string("name", &one.name);
-            },
-            to.output,
-        )
-    } else {
-        noun::said(&acted, to)
-    }
-}
-
-fn refused_unnamed(act: Act, to: &mut Writers<'_>) -> i32 {
-    crate::say(
-        to.error,
-        &format!(
-            "REFUSED: to {} a Subscription, name its node with --location \
-             xmip:///<cluster>/node/<name> and it with --name.",
-            act.word()
-        ),
-    );
-    2
 }

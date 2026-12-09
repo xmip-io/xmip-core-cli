@@ -3,14 +3,17 @@
 //! ADR-0066, amendment 2026-11-25) — each running, waiting for a Message
 //! of its key until its deadline, failed with its code and why, dismissed
 //! or completed, its own values and turns — and the Messages that failed
-//! in its queue, each by the Journey `xmip message <journey> --retry` or
-//! `--dismiss` names; with `--instance`, one opened with its history of
-//! Messages. An Instance takes no act of its own.
+//! in its queue, each by its Journey; with `--instance`, one opened with
+//! its history of Messages. An Instance declares no action of its own:
+//! `--act` takes the Journeys' action — Resume or Dismiss — on those of the
+//! Messages that failed in the queues selected, or, with `--instance`, on
+//! the one Journey that failed it (ADR-0052, amendment 2026-12-09).
 
-use observe::{WorkProcessInstance, WorkProcessInstances};
+use observe::{ActionId, WorkProcessInstance, WorkProcessInstances};
 use operate::surface::OperatorSurface;
 use operate::surface::instance_query::InstanceQuery;
 
+use crate::command::noun::acting::{self, Selected};
 use crate::command::noun::count;
 use crate::invocation::NounAsk;
 use crate::json::Json;
@@ -41,16 +44,23 @@ pub fn query(asked: &NounAsk) -> InstanceQuery {
     }
 }
 
-/// List what `asked` selects over `surface`, or open the Instance it names.
+/// List what `asked` selects over `surface` or open the Instance it names;
+/// or preview `act` on the Journeys of the Messages that failed there, and
+/// take it as `who` where `yes`.
 pub fn over(
     surface: &dyn OperatorSurface,
     asked: &NounAsk,
-    json: bool,
+    act: Option<ActionId>,
+    (who, yes, json): (&str, bool, bool),
     to: &mut Writers<'_>,
 ) -> i32 {
     let chosen = query(asked).apply(&surface.work_process_instances());
+    let instance = asked.selectors.instance.as_deref();
+    if let Some(action) = act {
+        return acted(surface, (&chosen, instance), action, (who, yes, json), to);
+    }
     let source = surface.source();
-    if let Some(id) = asked.selectors.instance.as_deref() {
+    if let Some(id) = instance {
         return opened(&chosen, id, json, to);
     }
     if json {
@@ -68,6 +78,57 @@ pub fn over(
         listed(list, to);
     }
     0
+}
+
+/// `action` on the Journeys of the Messages that failed in the queues of
+/// `chosen`, each owned by the node that runs its Work Process; where
+/// `instance` names one, on the Journey that failed it alone.
+fn acted(
+    surface: &dyn OperatorSurface,
+    (chosen, instance): (&[WorkProcessInstances], Option<&str>),
+    action: ActionId,
+    how: (&str, bool, bool),
+    to: &mut Writers<'_>,
+) -> i32 {
+    let failing = match instance {
+        None => None,
+        Some(id) => match find(chosen, id) {
+            Some((_, one)) => Some(one.failed_by.as_str()),
+            None => return unfound(id, to),
+        },
+    };
+    let selected: Vec<Selected> = chosen
+        .iter()
+        .flat_map(|list| {
+            list.failed
+                .iter()
+                .filter(|one| failing.is_none_or(|journey| one.journey == journey))
+                .map(|one| Selected::of(&list.node, one))
+        })
+        .collect();
+    acting::over(surface, action, &selected, how, to)
+}
+
+/// The Instance `id` among `chosen`, with the list that holds it.
+fn find<'a>(
+    chosen: &'a [WorkProcessInstances],
+    id: &str,
+) -> Option<(&'a WorkProcessInstances, &'a WorkProcessInstance)> {
+    chosen.iter().find_map(|list| {
+        list.instances
+            .iter()
+            .find(|one| one.instance == id)
+            .map(|one| (list, one))
+    })
+}
+
+/// No Instance `id` is listed: refused, exit 1.
+fn unfound(id: &str, to: &mut Writers<'_>) -> i32 {
+    crate::say(
+        to.error,
+        &format!("REFUSED: no Instance {id} is among the Instances listed here."),
+    );
+    1
 }
 
 /// One Work Process's Instances, and the Messages that failed in its queue.
@@ -100,7 +161,7 @@ fn listed(list: &WorkProcessInstances, to: &mut Writers<'_>) {
         crate::say(
             to.output,
             &format!(
-                "  retry or dismiss: xmip message {} --retry --location {}",
+                "  resume or dismiss: xmip message {} --location {} --act resume|dismiss",
                 first.journey, list.node
             ),
         );
@@ -131,18 +192,8 @@ fn pairs(pairs: &[[String; 2]]) -> String {
 
 /// The Instance `id` among `chosen`, opened, or refused where none is.
 fn opened(chosen: &[WorkProcessInstances], id: &str, json: bool, to: &mut Writers<'_>) -> i32 {
-    let found = chosen.iter().find_map(|list| {
-        list.instances
-            .iter()
-            .find(|one| one.instance == id)
-            .map(|one| (list, one))
-    });
-    let Some((list, one)) = found else {
-        crate::say(
-            to.error,
-            &format!("REFUSED: no Instance {id} is among the Instances listed here."),
-        );
-        return 1;
+    let Some((list, one)) = find(chosen, id) else {
+        return unfound(id, to);
     };
     if json {
         let text = Json::document(|json| {
@@ -172,7 +223,7 @@ fn opened(chosen: &[WorkProcessInstances], id: &str, json: bool, to: &mut Writer
         say(
             to,
             format!(
-                "  retry or dismiss: xmip message {} --retry --location {}",
+                "  resume or dismiss: xmip message {} --location {} --act resume|dismiss",
                 one.failed_by, list.node
             ),
         );

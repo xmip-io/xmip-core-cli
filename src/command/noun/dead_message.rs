@@ -2,14 +2,15 @@
 //! keeps (ADR-0052, amendment 2026-10-01) — every accepted Message no
 //! Subscription matched, with its receive context, its gates' verdicts, its
 //! promoted properties and every Subscription's decline — one opened, and
-//! Replay on the one an act names. Which entries and in what order is
-//! `DeadMessageQuery`'s, the one every surface asks.
+//! the action `--act` names on those the query selects, a Message's
+//! (`acting`). Which entries and in what order is `DeadMessageQuery`'s,
+//! the one every surface asks.
 
-use observe::{Act, DeadMessage, Noun};
+use observe::{ActionId, DeadMessage};
 use operate::surface::OperatorSurface;
 use operate::surface::dead_message_query::{self as query, DeadMessageQuery};
-use operate::surface::scope_tree;
 
+use crate::command::noun::acting;
 use crate::command::noun::{self, age, count};
 use crate::invocation::NounAsk;
 use crate::json::Json;
@@ -41,13 +42,13 @@ pub fn query(asked: &NounAsk) -> DeadMessageQuery {
     }
 }
 
-/// List what `asked` selects over `surface`, open the one it names, or
-/// Replay it, as `who`.
+/// List what `asked` selects over `surface` or open the one it names; or
+/// preview `act` on what it selects, and take it as `who` where `yes`.
 pub fn over(
     surface: &dyn OperatorSurface,
     asked: &DeadMessageQuery,
-    act: Option<Act>,
-    (who, json): (&str, bool),
+    act: Option<ActionId>,
+    (who, yes, json): (&str, bool, bool),
     to: &mut Writers<'_>,
 ) -> i32 {
     let chosen = match asked.apply(&surface.dead_messages()) {
@@ -56,7 +57,14 @@ pub fn over(
     };
 
     match act {
-        Some(act) => replayed(surface, asked, &chosen, (act, who), json, to),
+        Some(action) => acting::on(
+            surface,
+            action,
+            &chosen,
+            |one| &one.node,
+            (who, yes, json),
+            to,
+        ),
         None => listed(surface, asked, &chosen, json, to),
     }
 }
@@ -182,70 +190,4 @@ fn section(to: &mut Writers<'_>, heading: &str, pairs: &[[String; 2]]) {
     crate::say(to.output, &format!("  {heading}:"));
     let rows: Vec<Vec<String>> = pairs.iter().map(|pair| pair.to_vec()).collect();
     text_table::write(to.output, "    ", &rows);
-}
-
-// A Replay names one Message: a node, by --location, and the Message, by
-// --message. Anything else is refused before the node is asked.
-fn replayed(
-    surface: &dyn OperatorSurface,
-    asked: &DeadMessageQuery,
-    chosen: &[DeadMessage],
-    (act, who): (Act, &str),
-    json: bool,
-    to: &mut Writers<'_>,
-) -> i32 {
-    let message = asked
-        .message
-        .as_deref()
-        .filter(|message| !message.is_empty());
-    let location = asked
-        .location
-        .as_deref()
-        .filter(|location| !location.is_empty());
-
-    let (Some(message), Some(location)) = (message, location) else {
-        return refused_unnamed(act, to);
-    };
-    if scope_tree::node(location).is_empty() {
-        return refused_unnamed(act, to);
-    }
-
-    let mut on = chosen
-        .iter()
-        .filter(|entry| scope_tree::beneath(location, &entry.node));
-    let (Some(one), None) = (on.next(), on.next()) else {
-        crate::say(
-            to.error,
-            &format!("REFUSED: no Message {message} is in the Dead Message Queue of {location}."),
-        );
-        return 1;
-    };
-
-    let acted = surface.act(&one.node, Noun::DeadMessage, &one.message, act, who);
-
-    if json {
-        noun::document(
-            &acted,
-            act,
-            |json| {
-                json.string("node", &one.node);
-                json.string("message", &one.message);
-            },
-            to.output,
-        )
-    } else {
-        noun::said(&acted, to)
-    }
-}
-
-fn refused_unnamed(act: Act, to: &mut Writers<'_>) -> i32 {
-    crate::say(
-        to.error,
-        &format!(
-            "REFUSED: to {} a Message, name its node with --location \
-             xmip:///<cluster>/node/<name> and it with --message.",
-            act.word()
-        ),
-    );
-    2
 }

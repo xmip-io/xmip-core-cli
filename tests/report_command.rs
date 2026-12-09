@@ -132,7 +132,9 @@ fn a_line_that_cannot_be_obeyed_is_refused_in_words() {
         ]),
         "--configuration only applies to 'report'."
     );
-    assert!(refused(&["report", "--pause"]).contains("only applies to 'event-subscriptions'"));
+    assert!(
+        refused(&["report", "--act", "pause"]).contains("only applies to 'event-subscriptions'")
+    );
     assert_eq!(
         refused(&["report", "--severity", "x"]),
         "--severity only applies to 'audit'."

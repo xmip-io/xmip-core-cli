@@ -1,13 +1,12 @@
-//! `xmip dead-messages`: the line is the query and Replay an option; the
-//! list says message, cluster, node and declines as text and as a
-//! document; one Message named is opened; a Replay names one or is refused
-//! before any node is asked.
+//! `xmip dead-messages`: the line is the query and Replay an action of its
+//! Messages; the list says message, cluster, node and declines as text and
+//! as a document; one Message named is opened; a Replay is previewed on
+//! what the query selects and taken with --yes.
 
 #[path = "support/noun.rs"]
 mod noun_support;
 
 use configure::fixture::{TestCluster, test_cluster};
-use observe::Act;
 use operate::surface::snapshot::NOT_ACTED;
 use xmip_core_cli::command::Command;
 
@@ -71,7 +70,8 @@ fn the_line_is_the_query_and_replay_an_option() {
         "declines",
         "--order",
         "descending",
-        "--replay",
+        "--act",
+        "REPLAY",
         "--who",
         "alice",
     ]);
@@ -84,24 +84,31 @@ fn the_line_is_the_query_and_replay_an_option() {
     assert_eq!(asked.message.as_deref(), Some("m-2"));
     assert_eq!(asked.sort.as_deref(), Some("declines"));
     assert_eq!(asked.order.as_deref(), Some("descending"));
-    assert_eq!(parsed.act, Some(Act::Replay));
+    let named = parsed.act.and_then(observe::ActionId::declared);
+    assert_eq!(
+        named.map(|(of, action)| (of.word, action.name)),
+        Some(("message", "Replay"))
+    );
     assert_eq!(parsed.who.as_deref(), Some("alice"));
 }
 
 #[test]
 fn a_line_that_cannot_be_obeyed_is_said_so() {
     for (said, expected) in [
-        ("dead-messages --pause", "--replay is its one act"),
-        ("dead-messages --remove", "--replay is its one act"),
-        ("dead-messages --replay --pause", "one act"),
+        (
+            "dead-messages --act pause",
+            "'pause' is no action of a Message",
+        ),
+        ("dead-messages --act", "--act needs an action"),
+        ("dead-messages --replay", "'--replay' is not an xmip option"),
         ("dead-messages --message", "--message needs"),
         (
-            "subscriptions --replay",
-            "--replay only applies to 'dead-messages'",
+            "subscriptions --act replay",
+            "its actions are Pause, Resume",
         ),
         (
-            "event-subscriptions --replay",
-            "--replay only applies to 'dead-messages'",
+            "event-subscriptions --act replay",
+            "its actions are Pause, Resume, Remove",
         ),
         (
             "subscriptions --message m-1",
@@ -238,13 +245,21 @@ fn the_pattern_drills_and_the_sort_orders() {
 }
 
 #[test]
-fn a_replay_names_one_message_or_is_refused_before_any_node_is_asked() {
+fn a_replay_is_previewed_on_what_the_query_selects_and_taken_only_with_yes() {
     let (cluster, published) = published();
     let surface = published.surface();
+    let node = format!("{}/node/{}", cluster.scope(), cluster.node(0).name);
 
-    let (exit, _, error) = run(&surface, &line(&["dead-messages", "--replay"]), "");
-    assert_eq!(exit, 2);
-    assert!(error.starts_with("REFUSED"), "{error}");
+    let (exit, said, error) = run(&surface, &line(&["dead-messages", "--act", "replay"]), "");
+    assert_eq!((exit, error.as_str()), (0, ""));
+    assert!(
+        said.starts_with("Replay the 3 Messages selected?"),
+        "{said}"
+    );
+    assert!(
+        in_order(&said, &["m-2", &node, "no Journey", "yes"]),
+        "{said}"
+    );
 
     let second = cluster.node_scope(1);
     let (exit, _, error) = run(
@@ -255,12 +270,17 @@ fn a_replay_names_one_message_or_is_refused_before_any_node_is_asked() {
             &second,
             "--message",
             "m-2",
-            "--replay",
+            "--act",
+            "replay",
+            "--yes",
         ]),
         "",
     );
     assert_eq!(exit, 1);
-    assert!(error.contains("no Message m-2"), "{error}");
+    assert!(
+        error.starts_with("REFUSED: Replay: no Messages selected."),
+        "{error}"
+    );
 
     let first = cluster.node_scope(0);
     let (exit, _, error) = run(
@@ -271,7 +291,9 @@ fn a_replay_names_one_message_or_is_refused_before_any_node_is_asked() {
             &first,
             "--message",
             "m-2",
-            "--replay",
+            "--act",
+            "replay",
+            "--yes",
             "--who",
             "alice",
         ]),
@@ -279,7 +301,7 @@ fn a_replay_names_one_message_or_is_refused_before_any_node_is_asked() {
     );
     assert_eq!(exit, 1);
     assert!(
-        error.starts_with(&format!("REFUSED: {NOT_ACTED}")),
+        error.starts_with(&format!("REFUSED: Message 'm-2' on {node}: {NOT_ACTED}")),
         "{error}"
     );
 }

@@ -1,7 +1,9 @@
-//! The text behind `xmip help`: every command and option, which surface a
-//! line reads, and every Report.
+//! The text behind `xmip help`: every command and option, each list of
+//! objects and the action on them, which surface a line reads, and every
+//! Report.
 
 mod commands;
+mod nouns;
 mod reports;
 mod surfaces;
 
@@ -11,8 +13,9 @@ use std::io::Write;
 #[must_use]
 pub fn text() -> String {
     format!(
-        "{}\n\n{}\n\n{}",
+        "{}\n\n{}\n\n{}\n\n{}",
         commands::USAGE,
+        nouns::USAGE,
         surfaces::USAGE,
         reports::USAGE
     )

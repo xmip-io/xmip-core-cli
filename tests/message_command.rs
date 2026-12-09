@@ -1,8 +1,8 @@
 //! `xmip message`: the Journey is the argument, its node the location and
-//! the act an option; no Journey and no act lists the Messages that failed,
-//! paged; a list says plainly whether none failed or nothing is known; an
-//! act without its node is refused before any node is asked; a snapshot
-//! declines an act as text and as a document.
+//! the action an option; no action lists the Messages that failed, paged; a
+//! list says plainly whether none failed or nothing is known; an action is
+//! previewed on the Journeys listed, the one named alone, and taken with
+//! --yes; a snapshot declines it as text and as a document.
 
 #[path = "support/fake.rs"]
 mod fake;
@@ -10,13 +10,12 @@ mod fake;
 mod noun_support;
 
 use configure::fixture::test_cluster;
-use observe::Act;
 use operate::surface::failed_message_list::FailedMessageList;
 use operate::surface::snapshot::NOT_ACTED;
 use xmip_core_cli::command::Command;
 
 use fake::{FakeSurface, SOURCE};
-use noun_support::{Published, document, line, refused, run};
+use noun_support::{Published, document, in_order, line, refused, run};
 
 struct Sending {
     node: String,
@@ -52,14 +51,15 @@ fn published() -> Sending {
 }
 
 #[test]
-fn the_journey_is_the_argument_its_node_the_location_and_the_act_an_option() {
+fn the_journey_is_the_argument_its_node_the_location_and_the_action_an_option() {
     let sending = published();
     let parsed = line(&[
         "message",
         "j-1",
         "--location",
         &sending.port,
-        "--dismiss",
+        "--act",
+        "dismiss",
         "--who",
         "alice",
     ]);
@@ -67,42 +67,53 @@ fn the_journey_is_the_argument_its_node_the_location_and_the_act_an_option() {
     assert_eq!(parsed.command, Command::Message);
     assert_eq!(parsed.argument, "j-1");
     assert_eq!(parsed.location.as_deref(), Some(sending.port.as_str()));
-    assert_eq!(parsed.act, Some(Act::Dismiss));
+    let named = parsed.act.and_then(observe::ActionId::declared);
+    assert_eq!(
+        named.map(|(of, action)| (of.word, action.name)),
+        Some(("journey", "Dismiss"))
+    );
     assert_eq!(parsed.who.as_deref(), Some("alice"));
     assert!(parsed.noun.is_none());
-    assert_eq!(line(&["message", "j-1", "--retry"]).act, Some(Act::Retry));
+    let resume = line(&["message", "j-1", "--act", "resume"]).act;
+    assert_eq!(
+        resume
+            .and_then(observe::ActionId::declared)
+            .map(|(_, action)| action.name),
+        Some("Resume")
+    );
 }
 
 #[test]
 fn a_line_that_cannot_be_obeyed_is_said_so() {
     for (said, expected) in [
-        ("message j-1", "needs an act: --retry or --dismiss"),
-        ("message --retry", "to retry a Message, name its Journey"),
-        ("message j-1 j-2 --retry", "takes at most one argument"),
         (
-            "message j-1 --replay",
-            "--replay only applies to 'dead-messages'",
+            "message j-1",
+            "'message <journey>' needs --act: resume or dismiss",
         ),
-        ("message j-1 --pause", "--retry and --dismiss are its acts"),
-        ("message j-1 --retry --dismiss", "one act"),
+        ("message j-1 --retry", "'--retry' is not an xmip option"),
         (
-            "message j-1 --retry --sort node",
+            "message j-1 --act retry",
+            "'retry' is no action of a Journey; its actions are Resume, Dismiss",
+        ),
+        ("message j-1 j-2 --act resume", "takes at most one argument"),
+        ("message --act replay", "its actions are Resume, Dismiss"),
+        (
+            "message j-1 --act resume --act dismiss",
+            "--act names one action",
+        ),
+        (
+            "message j-1 --act resume --sort node",
             "--sort only applies to 'audit'",
         ),
         (
-            "message j-1 --retry --message m-1",
+            "message j-1 --act resume --message m-1",
             "--message only applies to 'dead-messages'",
         ),
-        ("dead-messages --retry", "--retry only applies to 'message'"),
         (
-            "subscriptions --dismiss",
-            "--dismiss only applies to 'message'",
+            "health * --act dismiss",
+            "--act only applies to 'event-subscriptions'",
         ),
-        (
-            "event-subscriptions --retry",
-            "--retry only applies to 'message'",
-        ),
-        ("health * --dismiss", "--dismiss only applies to 'message'"),
+        ("secret --act resume", "--act only applies"),
     ] {
         let words: Vec<&str> = said.split(' ').collect();
         let problem = refused(&words);
@@ -228,27 +239,42 @@ fn a_list_says_plainly_whether_none_failed_or_nothing_is_known() {
 }
 
 #[test]
-fn an_act_without_its_node_is_refused_before_any_node_is_asked() {
+fn an_action_is_previewed_on_the_journeys_listed_and_the_one_named_alone() {
     let sending = published();
     let surface = sending.published.surface();
-    let cluster = test_cluster();
 
-    let (exit, _, error) = run(&surface, &line(&["message", "j-1", "--retry"]), "");
-    assert_eq!(exit, 2);
-    assert!(error.starts_with("REFUSED"), "{error}");
-
-    let scope = cluster.scope();
-    let (exit, _, error) = run(
+    let (exit, said, error) = run(
         &surface,
-        &line(&["message", "j-1", "--location", &scope, "--dismiss"]),
+        &line(&["message", "--location", &sending.node, "--act", "resume"]),
         "",
     );
-    assert_eq!(exit, 2);
-    assert!(error.starts_with("REFUSED"), "{error}");
+    assert_eq!((exit, error.as_str()), (0, ""));
+    assert!(said.starts_with("Resume the 2 "), "{said}");
+    assert!(
+        in_order(&said, &["j-1", &sending.node, "Failed", "yes"]),
+        "{said}"
+    );
+    assert!(in_order(&said, &["j-2", &sending.node]), "{said}");
+
+    let (exit, said, _) = run(
+        &surface,
+        &line(&[
+            "message",
+            "j-2",
+            "--location",
+            &sending.port,
+            "--act",
+            "dismiss",
+        ]),
+        "",
+    );
+    assert_eq!(exit, 0);
+    assert!(said.starts_with("Dismiss the Journey 'j-2'?"), "{said}");
+    assert!(!said.contains("j-1"), "{said}");
 }
 
 #[test]
-fn a_snapshot_declines_an_act_as_text_and_as_a_document() {
+fn a_snapshot_declines_an_action_as_text_and_as_a_document() {
     let sending = published();
     let surface = sending.published.surface();
 
@@ -259,7 +285,9 @@ fn a_snapshot_declines_an_act_as_text_and_as_a_document() {
             "j-1",
             "--location",
             &sending.port,
-            "--retry",
+            "--act",
+            "resume",
+            "--yes",
             "--who",
             "alice",
         ]),
@@ -267,7 +295,10 @@ fn a_snapshot_declines_an_act_as_text_and_as_a_document() {
     );
     assert_eq!(exit, 1);
     assert!(
-        error.starts_with(&format!("REFUSED: {NOT_ACTED}")),
+        error.starts_with(&format!(
+            "REFUSED: Journey 'j-1' on {}: {NOT_ACTED}",
+            sending.node
+        )),
         "{error}"
     );
 
@@ -278,16 +309,21 @@ fn a_snapshot_declines_an_act_as_text_and_as_a_document() {
             "j-1",
             "--location",
             &sending.node,
-            "--dismiss",
+            "--act",
+            "dismiss",
+            "--yes",
             "--json",
         ]),
         "",
     );
     assert_eq!(exit, 1);
     let read = document(&json);
-    assert_eq!(read["node"], sending.node.as_str());
-    assert_eq!(read["journey"], "j-1");
-    assert_eq!(read["act"], "dismiss");
-    assert_eq!(read["applied"], false);
-    assert_eq!(read["outcome"], "refused");
+    let one = &read["results"][0];
+    assert_eq!(one["node"], sending.node.as_str());
+    assert_eq!(one["target"], "j-1");
+    assert_eq!(one["type"], "journey");
+    assert_eq!(one["action"], "Dismiss");
+    assert_eq!(one["applied"], false);
+    assert_eq!(one["outcome"], "refused");
+    assert_eq!(one["said"], NOT_ACTED);
 }
