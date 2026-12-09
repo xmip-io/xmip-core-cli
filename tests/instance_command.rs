@@ -4,7 +4,8 @@
 //! queue with the action that resumes one, as text and as a document; an
 //! Instance declares no action, so --act takes a Journey's on the Journeys
 //! that failed there (ADR-0066, amendment 2026-11-25; ADR-0052, amendment
-//! 2026-12-09).
+//! 2026-12-09). The list is newest started first, or as `--sort` and
+//! `--order` ask (ADR-0066, amendment 2026-12-08).
 
 #[path = "support/noun.rs"]
 mod noun_support;
@@ -34,6 +35,7 @@ fn published() -> (TestCluster, Published) {
          values = [[\"Ordered\", \"3\"], [\"Delivered\", \"1\"]]\n\
          turns = 2\n\
          updated_unix_nanos = 5\n\
+         started_unix_nanos = 1789127000000000000\n\
          [[work_process_instances.instances.history]]\n\
          at_unix_nanos = 1789127000000000000\n\
          what = \"started\"\n\
@@ -47,6 +49,8 @@ fn published() -> (TestCluster, Published) {
          failed_by = \"j-1\"\n\
          turns = 4\n\
          updated_unix_nanos = 4\n\
+         started_unix_nanos = 1789127500000000000\n\
+         stopped_unix_nanos = 1789127600000000000\n\
          [[work_process_instances.failed]]\n\
          journey = \"j-1\"\n\
          sequence = 7\n\
@@ -56,6 +60,22 @@ fn published() -> (TestCluster, Published) {
     );
     let published = Published::new("instances", &cluster.name, &text);
     (cluster, published)
+}
+
+/// The places of the rows the Instances `ids` head, in the list written.
+fn rows(text: &str, ids: &[&str]) -> Vec<usize> {
+    ids.iter()
+        .map(|id| {
+            text.lines()
+                .position(|row| row.contains(&format!("Work Process Order in parts · {id} ")))
+                .unwrap_or_else(|| panic!("no row of {id}: {text}"))
+        })
+        .collect()
+}
+
+/// The row the Instance `id` heads.
+fn row<'a>(text: &'a str, id: &str) -> &'a str {
+    text.lines().nth(rows(text, &[id])[0]).unwrap_or_default()
 }
 
 #[test]
@@ -90,7 +110,44 @@ fn the_line_names_the_work_process_where_and_the_instance_and_a_journey_s_action
         refused(&["message", "--instance", "i-1"]),
         "--instance only applies to 'instances'."
     );
-    assert!(refused(&["instances", "--sort", "state"]).contains("only applies to 'audit'"));
+    let sorted = line(&["instances", "--sort", "state", "--order", "descending"]);
+    let sorted = sorted.noun.expect("a query");
+    assert_eq!(
+        (sorted.sort.as_deref(), sorted.order.as_deref()),
+        (Some("state"), Some("descending"))
+    );
+    assert!(refused(&["instances", "--offset", "2"]).contains("only applies to 'audit'"));
+}
+
+#[test]
+fn the_list_is_newest_started_first_or_as_the_line_sorts_it() {
+    let (_, published) = published();
+    let surface = published.surface();
+    let (exit, newest, error) = run(&surface, &line(&["instances"]), "");
+    assert_eq!(exit, 0, "{error}");
+    let ascending = |places: Vec<usize>| places.windows(2).all(|two| two[0] < two[1]);
+    assert!(ascending(rows(&newest, &["i-2", "i-1"])), "{newest}");
+    assert!(
+        in_order(
+            row(&newest, "i-2"),
+            &["failed", "2026-09-11 11:51:40", "1m"]
+        ),
+        "when it started and how long it ran: {newest}"
+    );
+    let oldest_first = line(&["instances", "--sort", "started", "--order", "ascending"]);
+    let (_, oldest, _) = run(&surface, &oldest_first, "");
+    assert!(ascending(rows(&oldest, &["i-1", "i-2"])), "{oldest}");
+    let (_, by_state, _) = run(&surface, &line(&["instances", "--sort", "state"]), "");
+    assert!(
+        ascending(rows(&by_state, &["i-2", "i-1"])),
+        "failed before waiting: {by_state}"
+    );
+    let (exit, _, refusal) = run(&surface, &line(&["instances", "--sort", "turns"]), "");
+    assert_eq!(exit, 2, "a query the list does not take");
+    assert!(
+        refusal.contains("'turns' is no column; the columns are started, name, state, duration"),
+        "{refusal}"
+    );
 }
 
 #[test]
@@ -106,10 +163,13 @@ fn the_list_says_each_instance_and_the_failed_messages_with_the_action_that_resu
         )),
         "{output}"
     );
+    // Headed by its kind, its Work Process and its identifier (ADR-0066,
+    // amendment 2026-12-08).
     assert!(
-        in_order(&output, &["i-1", "waiting", "message or time"]),
+        in_order(row(&output, "i-1"), &["waiting", "2026-09-11 11:43:20"]),
         "{output}"
     );
+    assert!(row(&output, "i-1").contains("message or time"), "{output}");
     assert!(
         in_order(&output, &["Order A-1001", "Ordered 3, Delivered 1", "2"]),
         "{output}"
@@ -142,13 +202,33 @@ fn the_list_as_a_document_and_one_instance_opened_with_its_history() {
     let list = &read["work_process_instances"][0];
     assert_eq!(list["failed_count"], 1);
     assert_eq!(list["failed"][0]["journey"], "j-1");
-    assert_eq!(list["instances"][1]["state"], "failed");
-    assert_eq!(list["instances"][0]["values"][1]["value"], "1");
+    assert_eq!(
+        list["instances"][0]["state"], "failed",
+        "newest started first"
+    );
+    assert_eq!(list["instances"][0]["duration_nanos"], 100_000_000_000_u64);
+    assert_eq!(list["instances"][0]["duration"], "1m");
+    assert_eq!(list["instances"][1]["values"][1]["value"], "1");
+    assert_eq!(
+        list["instances"][1]["heading"],
+        "Work Process Order in parts · i-1"
+    );
+    assert!(
+        list["instances"][1]["heading_title"]
+            .as_str()
+            .is_some_and(|title| title.starts_with("Work Process: ")),
+        "{list}"
+    );
 
     let (exit, opened, _) = run(&surface, &line(&["instances", "--instance", "i-1"]), "");
     assert_eq!(exit, 0);
     assert!(
-        opened.contains("Instance i-1 of Order in parts"),
+        opened.contains("Work Process Order in parts · i-1 on "),
+        "{opened}"
+    );
+    // A text surface says beside the heading what its tooltip would.
+    assert!(
+        opened.contains("(Work Process: what it is, a run of a Work Process"),
         "{opened}"
     );
     assert!(

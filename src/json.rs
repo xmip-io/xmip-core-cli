@@ -150,34 +150,10 @@ impl Json {
         self.inside('{', '}', body);
     }
 
-    /// `[`, the values `body` writes, `]`, as a value of an array.
-    pub fn array_value(&mut self, body: impl FnOnce(&mut Self)) {
-        self.next();
-        self.inside('[', ']', body);
-    }
-
     /// A string, as a value of an array.
     pub fn string_value(&mut self, value: &str) {
         self.next();
         self.quoted(value);
-    }
-
-    /// A whole number, as a value of an array.
-    pub fn number_value(&mut self, value: impl Into<i128>) {
-        self.next();
-        let _ = write!(self.out, "{}", value.into());
-    }
-
-    /// `null`, as a value of an array or after a name.
-    pub fn null_value(&mut self) {
-        self.next();
-        self.out.push_str("null");
-    }
-
-    /// JSON written as it is, as a value of an array.
-    pub fn raw_value(&mut self, json: &str) {
-        self.next();
-        self.out.push_str(json);
     }
 
     fn inside(&mut self, open: char, close: char, body: impl FnOnce(&mut Self)) {

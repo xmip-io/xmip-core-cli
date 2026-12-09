@@ -43,11 +43,12 @@ pub const USAGE: &str = r#"xmip — the Xmip command line
                             Work Process; --act resume or dismiss their
                             Journeys
   xmip instances [work-process]
-                            the Instances of each Work Process, running,
-                            waiting, failed or done, with their values, and
-                            the Messages that failed in its queue; with
-                            --instance <id>, one with its history; --act
-                            resume or dismiss the Journeys that failed
+                            the Instances of each Work Process, newest
+                            started first, running, waiting, failed or
+                            done, with their values, and the Messages that
+                            failed in its queue; with --instance <id>, one
+                            with its history; --act resume or dismiss the
+                            Journeys that failed
   xmip secret [name]        the secrets a node keeps, never a value; with
                             --set, set one through the node
   xmip report [name]        every Report, quick or taking longer; with
