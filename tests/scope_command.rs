@@ -8,7 +8,7 @@ mod fake;
 use configure::fixture::test_cluster;
 use fake::{FakeSurface, leaf};
 use observe::{Counted, Health};
-use operate::surface::acted::ScopeAction;
+use operate::surface::acted::{ActOutcome, ScopeAction};
 use operate::surface::english;
 use operate::surface::node_capability;
 use serde_json::Value;
@@ -200,4 +200,32 @@ fn a_refused_pause_goes_to_stderr_with_exit_one() {
 
     assert_eq!(exit, 1);
     assert!(text(error).contains("a fake cannot be paused"));
+}
+
+/// A pause its node took says OK, and one asked of a node that did not
+/// take it within its door's bound says ASKED: each on stdout with exit
+/// zero, and its outcome in the document (ADR-0014, amendment 2026-12-09).
+#[test]
+fn a_pause_taken_or_asked_goes_to_stdout_with_its_outcome() {
+    let scope = test_cluster().node_scope(0);
+    for (outcome, word, line) in [
+        (ActOutcome::Taken, "taken", "OK. paused"),
+        (ActOutcome::Asked, "asked", "ASKED. paused"),
+    ] {
+        let mut surface = FakeSurface::new(Vec::new());
+        surface.acted = (outcome, "paused".to_string());
+        let (mut output, mut json) = (Vec::new(), Vec::new());
+        let pause = (ScopeAction::Pause, "test");
+        let mut error = Vec::new();
+
+        let exit = scope::apply_scope(&surface, &scope, pause, false, &mut output, &mut error);
+        let documented = scope::apply_scope(&surface, &scope, pause, true, &mut json, &mut error);
+
+        assert_eq!((exit, documented), (0, 0), "{word}");
+        assert_eq!(text(output).trim(), line);
+        let said: Value = serde_json::from_str(&text(json)).expect("JSON");
+        assert_eq!(said["outcome"], word);
+        assert_eq!(said["applied"], outcome == ActOutcome::Taken);
+        assert!(error.is_empty(), "{word}");
+    }
 }

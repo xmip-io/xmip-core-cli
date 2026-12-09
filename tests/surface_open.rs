@@ -58,6 +58,28 @@ fn the_document_is_the_executable_s_own() {
     assert_eq!(operate::surface::choice::table::COMMAND_LINE, "cli.toml");
 }
 
+/// A build leaves the document beside the `xmip` it makes, in the
+/// profile's folder, whatever folders cargo keeps its build output in
+/// beneath it: with none there, `xmip list` names no surface.
+#[test]
+fn a_build_leaves_the_document_beside_the_executable() {
+    use operate::surface::choice::Document;
+    use operate::surface::choice::table::COMMAND_LINE;
+
+    let placed = std::path::Path::new(env!("CARGO_BIN_EXE_xmip")).with_file_name(COMMAND_LINE);
+
+    assert!(
+        placed.is_file(),
+        "no {COMMAND_LINE} at {}",
+        placed.display()
+    );
+    assert!(
+        Document::read(&placed).value("Surface").is_some(),
+        "{} names no surface",
+        placed.display()
+    );
+}
+
 /// A link to the program, as a package puts `/usr/bin/xmip` on the path,
 /// finds the document beside the program it names, as an install wrote it.
 #[cfg(unix)]

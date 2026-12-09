@@ -99,6 +99,11 @@ and what there is, and exits 1 — never 0, which would read as all
 clear. <toml>, <library> and <code> name a thing, not a selection, and
 take no wildcard.
 
+A paused scope takes no new work until it is resumed: a node, its
+receive, send or process stage, or a Receive Location, Send Port or
+Work Process it runs. The node it is on takes the act at its door and
+says OK, or ASKED where it has not taken it yet (exit 0).
+
 mcp is for an MCP client that starts it (ADR-0071): JSON-RPC 2.0 on
 stdin and stdout, one message a line, and nothing else on stdout. Its
 tools are the read commands — abi, status, health, measure, list,
