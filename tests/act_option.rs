@@ -313,7 +313,7 @@ fn what_no_node_takes_is_previewed_greyed_and_never_asked() {
     let surface = surface();
     let node = node_scope(0);
     let port = SendPortObject {
-        scope: format!("{node}/send/invoices"),
+        scope: format!("{node}/SendPort/invoices"),
         mood: "Fine".into(),
     };
     let pause = SEND_PORT.action("pause").expect("declared");
