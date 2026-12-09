@@ -304,6 +304,46 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
     assert!(said.contains(&format!("{row} (")), "{said}");
 }
 
+/// Every Report the runtime opens — each entry saying what its row is
+/// called — opens on the test cluster for one of its nodes, at its
+/// parameter's first choice where it takes one, with a row at least, and
+/// its first row in full.
+#[test]
+fn every_report_the_runtime_opens_opens_on_the_test_cluster() {
+    let audit = Directory::new("every");
+    let cluster = configure::fixture::test_cluster();
+    let opened: Vec<Value> = entries(&audit.listing())
+        .into_iter()
+        .filter(|entry| entry["row"].is_string())
+        .collect();
+    assert!(opened.len() > 1, "more than one Report opens");
+    for entry in &opened {
+        let name = text(entry, "name");
+        let asked = ReportAsk {
+            name: name.to_string(),
+            configuration: Some(cluster.path.display().to_string()),
+            parameter: entry["parameter"]["choices"][0]
+                .as_str()
+                .map(str::to_string),
+            row: None,
+            node: Some(cluster.with_role("storage").name.clone()),
+        };
+        let (exit, said, error) = audit.run(&asked, true);
+        assert_eq!(exit, 0, "{name}: {error}");
+        let probed: Value = serde_json::from_str(&said).expect("one document");
+        let first = text(&probed["rows"][0], "name").to_string();
+        let (exit, said, error) = audit.run(
+            &ReportAsk {
+                row: Some(first.clone()),
+                ..asked
+            },
+            false,
+        );
+        assert_eq!(exit, 0, "{name}: {error}");
+        assert!(said.contains(&format!("{first} (")), "{name}: {said}");
+    }
+}
+
 #[test]
 fn a_refusal_exits_one_in_the_runtime_s_words_and_as_json() {
     let audit = Directory::new("refused");

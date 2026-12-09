@@ -11,7 +11,8 @@ read or probed, is opened with:
 
   --configuration <path>    the node configuration it reads or its
                             Quest probes, or a cluster's cluster.xmip
-                            with --node
+                            with --node; Security, Resilience and
+                            Dependency read a cluster.xmip whole
   --node <node>             the node a cluster.xmip is sliced for
   --parameter <choice>      what it is opened for, as its entry names:
                             the regulation, one of GDPR, PDL,
@@ -19,12 +20,14 @@ read or probed, is opened with:
                             AI Act, or one a module adds; quote a
                             name that holds a space
   --row <name>              one row of its second level in full: a
-                            requirement, a Party, a certificate; what
-                            is behind it and the actions that close it
+                            requirement, a Party, a certificate, a
+                            node, a part, an Application; what is
+                            behind it and the actions that close it
 
   xmip report
   xmip report Regulation --configuration cluster.xmip --node <node> --parameter GDPR
   xmip report Regulation --configuration node.xmip --parameter 'CLOUD Act' --row <name>
+  xmip report Resilience --configuration cluster.xmip --node <node> --row 'Xmip Storage'
 
 Opening reads and changes nothing, so an Observer may run it. A probe
 is audited as quest.probe, a read as report.read, where this
