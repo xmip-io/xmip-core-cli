@@ -142,12 +142,14 @@ enum Opened {
     Open,
 }
 
-// The runtime's answer to `act`, its records audited under the program the
-// arguments name, where they say.
+// The runtime's answer to `act`, over Xmip's own Reports carried into it
+// first as every surface's library carries them (`operate::reports`), its
+// records audited under the program the arguments name, where they say.
 fn ask(act: &str, arguments: &Value) -> Result<String, String> {
     let audit =
         |program: &str, stated: Option<&Path>| ProgramAudit::new(program, FileSink::stated(stated));
 
+    operate::reports::carried();
     runtime::report::act(act, &arguments.to_string(), usize::MAX, &audit).map_err(|unanswered| {
         match unanswered {
             runtime::report::Unanswered::Refused(said)

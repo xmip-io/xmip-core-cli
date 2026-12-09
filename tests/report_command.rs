@@ -207,10 +207,9 @@ fn quest_built(listing: &Value) -> Value {
         .expect("a Quest built")
 }
 
-// The first quick entry the runtime reads itself: available, presented by
-// no other reader, and opened at its levels (ADR-0072, amendment
-// 2026-12-09).
-fn read_built(listing: &Value) -> Value {
+// Each quick entry the runtime reads itself: available, presented by no
+// other reader, and opened at its levels (ADR-0072, amendment 2026-12-09).
+fn read_built(listing: &Value) -> Vec<Value> {
     let quick = listing["kinds"]
         .as_array()
         .into_iter()
@@ -220,30 +219,43 @@ fn read_built(listing: &Value) -> Value {
         .expect("the kind a quick Report is");
     entries(listing)
         .into_iter()
-        .find(|entry| {
+        .filter(|entry| {
             entry["kind"] == quick
                 && entry["available"] == true
                 && entry.get("read_by").is_none()
                 && entry.get("row").is_some()
         })
-        .expect("a quick Report the runtime reads")
+        .collect()
 }
 
 #[test]
 fn a_quick_report_the_runtime_reads_is_opened_here_and_says_it_was_read() {
     let audit = Directory::new("read");
-    let entry = read_built(&audit.listing());
     let cluster = configure::fixture::test_cluster();
-    let asked = ReportAsk {
-        name: text(&entry, "name").to_string(),
+    let asking = |entry: &Value| ReportAsk {
+        name: text(entry, "name").to_string(),
         configuration: Some(cluster.path.display().to_string()),
         parameter: None,
         row: None,
         node: Some(cluster.with_role("storage").name.clone()),
     };
+    // A Report of what a running node publishes is refused for the test
+    // cluster's node, which does not run here, in why; the first that
+    // reads the configuration alone opens.
+    let mut said = String::new();
+    let entry = read_built(&audit.listing())
+        .into_iter()
+        .find(|entry| {
+            let (exit, answered, error) = audit.run(&asking(entry), true);
+            if exit != 0 {
+                assert!(error.contains("is not running here"), "{error}");
+            }
+            said = answered;
+            exit == 0
+        })
+        .expect("a quick Report the runtime reads of a configuration");
+    let asked = asking(&entry);
 
-    let (exit, said, error) = audit.run(&asked, true);
-    assert_eq!(exit, 0, "{error}");
     let read: Value = serde_json::from_str(&said).expect("one document");
     assert_eq!(read["done"], "read");
     assert_eq!(read["row"], entry["row"]);
