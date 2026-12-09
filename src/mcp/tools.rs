@@ -10,7 +10,9 @@ use operate::surface::english;
 use serde_json::Value;
 
 use crate::invocation::audit_arguments::{self, VERIFY};
-use crate::invocation::noun_arguments::{ID, INSTANCE, MESSAGE, MESSAGE_SHARED, NAME, SHARED};
+use crate::invocation::noun_arguments::{
+    ID, INSTANCE, KIND, MESSAGE, MESSAGE_SHARED, NAME, SHARED,
+};
 use crate::invocation::report_arguments;
 use crate::json::Json;
 
@@ -215,14 +217,15 @@ fn records() -> Vec<Tool> {
         tool(
             (
                 "instances",
-                "The Instances of each Work Process the nodes at or beneath location run, \
-                 newest started first, or sorted by name, state, started or duration: \
-                 running, waiting, failed, dismissed or completed, with their values, and \
-                 the Messages that failed in its queue; instance opens one with its history \
-                 of Messages.",
+                "The Instances of each Work Process, Receive Location and Send Location the nodes \
+                 at or beneath location run, newest started first, or sorted by name, state, \
+                 started or duration: running, waiting, failed, dismissed or completed, with \
+                 their values and the path their Messages took, and the Messages that failed \
+                 in its queue; kind chooses work-process, receive-location or send-location; \
+                 instance opens one with its history of Messages.",
             ),
             (Some("work-process"), false),
-            with(&SHARED, &[INSTANCE]),
+            with(&SHARED, &[INSTANCE, KIND]),
             vec![],
         ),
         tool(

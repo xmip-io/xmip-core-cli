@@ -287,7 +287,10 @@ impl Read {
             })
             .transpose()?;
         let secret = (command == Command::Secret)
-            .then(|| secret_arguments::ask(act, &argument, self.secret.as_ref()))
+            .then(|| {
+                let kind = self.selectors.kind.as_deref();
+                secret_arguments::ask(act, &argument, (self.secret.as_ref(), kind))
+            })
             .transpose()?;
         let node = self
             .certificate

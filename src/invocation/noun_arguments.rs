@@ -5,7 +5,8 @@
 //! `--pause`, `--resume`, `--remove`, `--replay`, `--retry`, `--dismiss`
 //! and `--set` — read as the word the runtime names it by, which each noun
 //! then takes or refuses; each noun's own selector, `--id`, `--name`,
-//! `--message` or `--instance`; and which of audit's words each takes.
+//! `--message`, or `--instance` and `--kind`; and which of audit's words
+//! each takes.
 
 use observe::Act;
 
@@ -39,6 +40,7 @@ pub const ID: &str = "--id";
 pub const NAME: &str = "--name";
 pub const MESSAGE: &str = "--message";
 pub const INSTANCE: &str = "--instance";
+pub const KIND: &str = "--kind";
 
 /// What a noun's selectors hold.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -48,6 +50,9 @@ pub struct Selectors {
     pub message: Option<String>,
     /// The Instance `instances` opens, by its identifier.
     pub instance: Option<String>,
+    /// The kind `--kind` names: of the Instances `instances` lists, by the
+    /// runtime's word, or of the secret `secret` sets.
+    pub kind: Option<String>,
 }
 
 /// Take a noun's own option at `index` into `selectors`: `None` where it is
@@ -69,13 +74,17 @@ pub fn take_selector(
             }
             None => Err("--id needs an Event subscription's number.".to_string()),
         },
-        NAME | MESSAGE | INSTANCE => match next.filter(|value| !value.trim().is_empty()) {
+        NAME | MESSAGE | INSTANCE | KIND => match next.filter(|value| !value.trim().is_empty()) {
             Some(value) if option == NAME => {
                 selectors.name = Some(value.clone());
                 Ok(())
             }
             Some(value) if option == INSTANCE => {
                 selectors.instance = Some(value.clone());
+                Ok(())
+            }
+            Some(value) if option == KIND => {
+                selectors.kind = Some(value.clone());
                 Ok(())
             }
             Some(value) => {
@@ -86,6 +95,9 @@ pub fn take_selector(
             None if option == INSTANCE => {
                 Err("--instance needs an Instance's identifier.".to_string())
             }
+            None if option == KIND => Err("--kind needs a kind: of an Instance, work-process, \
+                 receive-location or send-location; of a secret, password, key or certificate."
+                .to_string()),
             None => Err("--message needs a Message's identifier.".to_string()),
         },
         _ => return None,
@@ -166,6 +178,10 @@ pub fn stray(command: Command, noun_options: &[String]) -> Option<String> {
             (command != Command::DeadMessages).then_some("'dead-messages'")
         } else if option == INSTANCE {
             (command != Command::Instances).then_some("'instances'")
+        } else if option == KIND {
+            // One option, read once: the kind of an Instance or of a secret.
+            (command != Command::Secret && command != Command::Instances)
+                .then_some("'secret' and 'instances'")
         } else if secret_arguments::OPTIONS.contains(&option) {
             (command != Command::Secret).then_some("'secret'")
         } else if report_arguments::OPTIONS.contains(&option) {

@@ -1,11 +1,13 @@
 //! What `secret` asks (ADR-0019, amendment 2026-10-29): the secrets a node
 //! keeps listed, or one set — its name the argument, `--set`, its `--kind`
-//! and its value from `--file` or standard input, never the line.
+//! and its value from `--file` or standard input, never the line. `--kind`
+//! is read once for every noun that takes it, `instances` too
+//! (`super::noun_arguments::KIND`).
 
 use std::io::Read;
 
 /// The options of `secret` alone.
-pub const OPTIONS: [&str; 2] = ["--kind", "--file"];
+pub const OPTIONS: [&str; 1] = ["--file"];
 
 /// What a line asks of `secret`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -51,33 +53,32 @@ pub fn take(
         .get(*index + 1)
         .filter(|value| !value.trim().is_empty())
     else {
-        return Some(Err(if option == "--kind" {
-            "--kind needs a kind: password, key or certificate.".to_string()
-        } else {
+        return Some(Err(
             "--file needs the path of the file holding the value.".to_string()
-        }));
+        ));
     };
     *index += 1;
-
-    let asked = ask.get_or_insert_with(SecretAsk::default);
-    if option == "--kind" {
-        asked.kind = Some(value.clone());
-    } else {
-        asked.file = Some(value.clone());
-    }
+    ask.get_or_insert_with(SecretAsk::default).file = Some(value.clone());
 
     Some(Ok(()))
 }
 
 /// What the line asks of `secret`: a list, or one set, from its act, its
-/// argument `name` and its options.
+/// argument `name`, its options and the `kind` `--kind` names.
 ///
 /// # Errors
 ///
 /// A name or an option with no `--set`, an act other than `--set`, or a
 /// set naming no secret or no kind.
-pub fn ask(act: Option<&str>, name: &str, asked: Option<&SecretAsk>) -> Result<SecretAsk, String> {
-    let ask = asked.cloned().unwrap_or_default();
+pub fn ask(
+    act: Option<&str>,
+    name: &str,
+    (asked, kind): (Option<&SecretAsk>, Option<&str>),
+) -> Result<SecretAsk, String> {
+    let ask = SecretAsk {
+        kind: kind.map(str::to_string),
+        ..asked.cloned().unwrap_or_default()
+    };
 
     let Some(act) = act else {
         return if !name.is_empty() || ask.kind.is_some() || ask.file.is_some() {

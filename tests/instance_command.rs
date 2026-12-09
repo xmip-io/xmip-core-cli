@@ -4,7 +4,9 @@
 //! queue with the act that retries one, as text and as a document; an
 //! Instance takes no act (ADR-0066, amendment 2026-11-25; open problem 192).
 //! The list is newest started first, or as `--sort` and `--order` ask
-//! (ADR-0066, amendment 2026-12-08).
+//! (ADR-0066, amendment 2026-12-08); it holds a Receive Location's and a
+//! Send Location's Instances too, `--kind` choosing one kind, and each says the
+//! path its Messages took (ADR-0066, amendment 2026-12-09).
 
 #[path = "support/noun.rs"]
 mod noun_support;
@@ -15,14 +17,16 @@ use xmip_core_cli::command::Command;
 use noun_support::{Published, document, in_order, line, refused, run};
 
 /// The test cluster's first node runs `Order in parts`: one Instance
-/// waiting for the rest of its order, one failed by a Message that waits in
-/// its queue.
+/// waiting for the rest of its order, started by a Message received at
+/// `OrdersIn` on the same node, and one failed by a Message that waits in
+/// its queue; and the Receive Location `OrdersIn`, whose one Instance is
+/// that Message.
 fn published() -> (TestCluster, Published) {
     let cluster = test_cluster();
     let text = format!(
         "node = \"{}\"\n\
          [[work_process_instances]]\n\
-         node = \"{}\"\n\
+         node = \"{node}\"\n\
          work_process = \"Order in parts\"\n\
          failed_count = 1\n\
          [[work_process_instances.instances]]\n\
@@ -32,7 +36,6 @@ fn published() -> (TestCluster, Published) {
          until_unix_nanos = 1789128000000000000\n\
          correlations = [[\"Order\", \"A-1001\"]]\n\
          values = [[\"Ordered\", \"3\"], [\"Delivered\", \"1\"]]\n\
-         turns = 2\n\
          updated_unix_nanos = 5\n\
          started_unix_nanos = 1789127000000000000\n\
          [[work_process_instances.instances.history]]\n\
@@ -40,22 +43,49 @@ fn published() -> (TestCluster, Published) {
          what = \"started\"\n\
          message = \"m-1\"\n\
          journey = \"j-0\"\n\
+         [[work_process_instances.instances.path]]\n\
+         step = \"received\"\n\
+         node = \"{node}\"\n\
+         definition = \"OrdersIn\"\n\
+         message = \"m-1\"\n\
+         at_unix_nanos = 1789126990000000000\n\
+         [[work_process_instances.instances.path]]\n\
+         step = \"work-processed\"\n\
+         node = \"{node}\"\n\
+         definition = \"Order in parts\"\n\
+         message = \"m-1\"\n\
+         journey = \"j-0\"\n\
+         at_unix_nanos = 1789127000000000000\n\
          [[work_process_instances.instances]]\n\
          instance = \"i-2\"\n\
          state = \"failed\"\n\
          code = \"offline\"\n\
          reason = \"the unit cannot reach its stock\"\n\
          failed_by = \"j-1\"\n\
-         turns = 4\n\
          updated_unix_nanos = 4\n\
          started_unix_nanos = 1789127500000000000\n\
          stopped_unix_nanos = 1789127600000000000\n\
          [[work_process_instances.failed]]\n\
          journey = \"j-1\"\n\
          sequence = 7\n\
-         reason = \"Order in parts threw offline: the unit cannot reach its stock\"\n",
+         reason = \"Order in parts threw offline: the unit cannot reach its stock\"\n\
+         [[work_process_instances]]\n\
+         node = \"{node}\"\n\
+         kind = \"receive-location\"\n\
+         work_process = \"OrdersIn\"\n\
+         [[work_process_instances.instances]]\n\
+         instance = \"m-1\"\n\
+         state = \"completed\"\n\
+         started_unix_nanos = 1789126990000000000\n\
+         stopped_unix_nanos = 1789126990000000000\n\
+         [[work_process_instances.instances.path]]\n\
+         step = \"received\"\n\
+         node = \"{node}\"\n\
+         definition = \"OrdersIn\"\n\
+         message = \"m-1\"\n\
+         at_unix_nanos = 1789126990000000000\n",
         cluster.scope(),
-        cluster.node_scope(0),
+        node = cluster.node_scope(0),
     );
     let published = Published::new("instances", &cluster.name, &text);
     (cluster, published)
@@ -70,6 +100,11 @@ fn rows(text: &str, ids: &[&str]) -> Vec<usize> {
                 .unwrap_or_else(|| panic!("no row of {id}: {text}"))
         })
         .collect()
+}
+
+/// The name of the test cluster's first node, as a path shows it.
+fn first_node(cluster: &TestCluster) -> String {
+    cluster.node(0).name.clone()
 }
 
 /// The row the Instance `id` heads.
@@ -113,6 +148,52 @@ fn the_line_names_the_work_process_where_and_the_instance_and_takes_no_act() {
         (Some("state"), Some("descending"))
     );
     assert!(refused(&["instances", "--offset", "2"]).contains("only applies to 'audit'"));
+    let kind = line(&["instances", "--kind", "receive-location"]);
+    let kind = kind.noun.expect("a query");
+    assert_eq!(kind.selectors.kind.as_deref(), Some("receive-location"));
+    assert_eq!(
+        refused(&["message", "--kind", "send-location"]),
+        "--kind only applies to 'secret' and 'instances'."
+    );
+}
+
+#[test]
+fn the_list_holds_a_receive_locations_instances_and_kind_chooses_one_kind() {
+    let (cluster, published) = published();
+    let surface = published.surface();
+    let node = cluster.node_scope(0);
+    let (exit, every, error) = run(&surface, &line(&["instances"]), "");
+    assert_eq!(exit, 0, "{error}");
+    assert!(
+        every.contains("Receive Location OrdersIn · m-1 "),
+        "headed by its kind: {every}"
+    );
+    assert!(
+        every.contains(&format!(
+            "{node} Receive Location OrdersIn: 1 Instance(s), 0 failed in its queue"
+        )),
+        "{every}"
+    );
+    let received = line(&["instances", "--kind", "receive-location"]);
+    let (exit, received, _) = run(&surface, &received, "");
+    assert_eq!(exit, 0);
+    assert!(
+        received.contains("Receive Location OrdersIn · m-1 "),
+        "{received}"
+    );
+    assert!(
+        !received.contains("Work Process Order in parts"),
+        "{received}"
+    );
+    let (exit, _, refusal) = run(&surface, &line(&["instances", "--kind", "dead"]), "");
+    assert_eq!(exit, 2, "a kind no Instance has");
+    assert!(
+        refusal.contains(
+            "'dead' is no kind of Instance; the kinds are receive-location, \
+                          work-process, send-location"
+        ),
+        "{refusal}"
+    );
 }
 
 #[test]
@@ -166,9 +247,17 @@ fn the_list_says_each_instance_and_the_failed_messages_with_the_act_that_retries
         "{output}"
     );
     assert!(row(&output, "i-1").contains("message or time"), "{output}");
+    let name = first_node(&cluster);
     assert!(
-        in_order(&output, &["Order A-1001", "Ordered 3, Delivered 1", "2"]),
-        "{output}"
+        in_order(
+            &output,
+            &[
+                "Order A-1001",
+                "Ordered 3, Delivered 1",
+                &format!("{name} › {name}")
+            ]
+        ),
+        "its path, node by node: {output}"
     );
     assert!(in_order(&output, &["FAILED", "j-1", "place 7"]), "{output}");
     assert!(
@@ -178,12 +267,16 @@ fn the_list_says_each_instance_and_the_failed_messages_with_the_act_that_retries
 
     let other = cluster.node_scope(1);
     let (_, elsewhere, _) = run(&surface, &line(&["instances", "--location", &other]), "");
-    assert!(elsewhere.starts_with("No Work Process runs"), "{elsewhere}");
+    assert!(
+        elsewhere.starts_with("No Work Process, Receive Location or Send Location runs"),
+        "{elsewhere}"
+    );
 }
 
 #[test]
 fn the_list_as_a_document_and_one_instance_opened_with_its_history() {
-    let (_, published) = published();
+    let (cluster, published) = published();
+    let name = first_node(&cluster);
     let surface = published.surface();
     let (exit, output, _) = run(
         &surface,
@@ -194,6 +287,8 @@ fn the_list_as_a_document_and_one_instance_opened_with_its_history() {
     let read = document(&output);
     assert_eq!(read["matched"], 1);
     let list = &read["work_process_instances"][0];
+    assert_eq!(list["kind"], "work-process");
+    assert_eq!(list["kind_name"], "Work Process");
     assert_eq!(list["failed_count"], 1);
     assert_eq!(list["failed"][0]["journey"], "j-1");
     assert_eq!(
@@ -203,6 +298,24 @@ fn the_list_as_a_document_and_one_instance_opened_with_its_history() {
     assert_eq!(list["instances"][0]["duration_nanos"], 100_000_000_000_u64);
     assert_eq!(list["instances"][0]["duration"], "1m");
     assert_eq!(list["instances"][1]["values"][1]["value"], "1");
+    assert_eq!(list["instances"][1]["path"][0]["step"], "received");
+    assert_eq!(
+        list["instances"][1]["path"][1]["said"],
+        format!("work-processed by Order in parts on {name}")
+    );
+    assert_eq!(
+        list["instances"][1]["path_shown"],
+        format!("{name} › {name}")
+    );
+    assert_eq!(
+        list["instances"][1]["path_title"],
+        format!("received at OrdersIn on {name} › work-processed by Order in parts on {name}")
+    );
+    assert_eq!(
+        list["instances"][1].get("turns"),
+        None,
+        "the path replaces the count"
+    );
     assert_eq!(
         list["instances"][1]["heading"],
         "Work Process Order in parts · i-1"
@@ -231,6 +344,20 @@ fn the_list_as_a_document_and_one_instance_opened_with_its_history() {
     );
     assert!(opened.contains("history:"), "{opened}");
     assert!(in_order(&opened, &["started", "m-1", "j-0"]), "{opened}");
+    // Beneath its path, each step in words, each on a line of its own with
+    // when it was taken and its Message.
+    let at = |part: &str| {
+        opened
+            .find(part)
+            .unwrap_or_else(|| panic!("{part}: {opened}"))
+    };
+    let said = [
+        at(&format!("path: {name} › {name}")),
+        at(&format!("received at OrdersIn on {name}")),
+        at(&format!("work-processed by Order in parts on {name}")),
+        at("history:"),
+    ];
+    assert!(said.is_sorted(), "beneath its path, each step: {opened}");
 
     let (exit, failed, _) = run(&surface, &line(&["instances", "--instance", "i-2"]), "");
     assert_eq!(exit, 0);

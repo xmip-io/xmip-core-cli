@@ -63,11 +63,12 @@ xmip dead-messages [pattern]
 xmip message [id]         list the Messages that failed, or retry or dismiss one,
                           at a Send Port or a Work Process
 xmip instances [work-process]
-                          the Instances of each Work Process, running, waiting,
-                          failed or done, with their values, and the Messages that
-                          failed in its queue; with --instance <id>, one with its
-                          history; newest started first, or as --sort and
-                          --order ask
+                          the Instances of each Work Process, Receive Location
+                          and Send Location, running, waiting, failed or done, with
+                          their values and the path their Messages took, and the
+                          Messages that failed in its queue; --kind chooses one
+                          kind; with --instance <id>, one with its history;
+                          newest started first, or as --sort and --order ask
 xmip secret [name]        the secrets a node keeps, never a value; with --set,
                           set one through the node
 xmip report [name]        every Report, quick or taking longer; with
@@ -482,6 +483,7 @@ or not*), the one its argument names where it names one:
 
 ```text
 xmip instances [work-process] --location <scope> --instance <id> --json
+xmip instances --kind <work-process|receive-location|send-location>
 xmip instances --sort <name|state|started|duration> --order <ascending|descending>
 ```
 
@@ -500,14 +502,28 @@ Journey of the Message that started it: `Work Process Order in parts ·
 ADR-0066, amendment 2026-12-08) — and whether it is running, waiting,
 failed, dismissed or completed, what it waits for — `message`, `time` or
 both — until its earliest deadline, each Correlation it holds a key in with
-the key, its own values and its turns. Each Message that failed in the queue
+the key, its own values and its path: each node a Message of it took a step
+on, by the node's name, oldest first — `RX1 › WP1 › TX3` — the count of
+turns it replaces having said nothing of where (ADR-0066, amendment
+2026-12-09; open problem 445; the owner, 2026-12-08: *jumps between
+processes or nodes is instructive. The number presented now is
+uninformative*). A Receive Location's Instances are listed too, each a
+Message it received, headed `Receive Location OrdersIn · <message>`, and a
+Send Location's, each a Journey it sent a Message on — the Location its
+Send Port's failover took, since the operator asks where it went —
+headed `Send Location BillingHttps · <journey>`, its Send Port named in
+the path and in parentheses; `--kind` lists one kind alone, and a word
+that names none is refused (exit 2). Each Message that failed in the queue
 is listed with its Journey, its place and why, and the line that retries it,
 `xmip message <journey> --retry --location <node>`: an Instance takes no act
 of its own (exit 2), and a Message that failed it is retried or dismissed as
 every failed Message is, by the node that runs the Work Process.
 `--instance` opens one: its heading and, in parentheses, what each part of
 it is, as a GUI's tooltip says it; its state, its code and why where it
-failed, its keys, values and turns, and its history of Messages — when, what
+failed, its keys and values, its path with each step beneath it in words —
+`received at OrdersIn on RX1`, `work-processed by Order in parts on WP1`,
+`sent by Billing through BillingHttps on TX3`, each with when and the Message — and its history
+of Messages — when, what
 (started, arrived, due, made, published, failed, retried or dismissed), the
 Message and the Journey — the newest sixty-four, the earlier counted. A node
 publishes the newest twenty of each Work Process it runs; which are listed is

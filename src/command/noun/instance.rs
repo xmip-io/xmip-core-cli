@@ -1,23 +1,27 @@
-//! `xmip instances [work-process]`: the Instances of each Work Process the
-//! nodes at or beneath `--location` run (runtime-model.md section 22;
-//! ADR-0066, amendment 2026-11-25) — each running, waiting for a Message
-//! of its key until its deadline, failed with its code and why, dismissed
-//! or completed, its own values and turns — and the Messages that failed
-//! in its queue, each by the Journey `xmip message <journey> --retry` or
-//! `--dismiss` names; with `--instance`, one opened with its history of
-//! Messages, and beside its heading what each part of it is. Each Instance
-//! is headed by its kind, its Work Process's name, then its identifier, as
-//! every surface heads it (`operate::surface::instance_heading`; ADR-0066,
+//! `xmip instances [work-process]`: the Instances of each Work Process,
+//! Receive Location and Send Location the nodes at or beneath `--location` run,
+//! `--kind` choosing one kind (runtime-model.md section 22; ADR-0066,
+//! amendments 2026-11-25 and 2026-12-09) — each running, waiting for a
+//! Message of its key until its deadline, failed with its code and why,
+//! dismissed or completed, its own values and the path its Messages took,
+//! node by node (`operate::surface::instance_path`) — and the Messages that
+//! failed in its queue, each by the Journey `xmip message <journey> --retry`
+//! or `--dismiss` names; with `--instance`, one opened with its history of
+//! Messages, beside its heading what each part of it is and beneath its path
+//! each step in words. Each Instance is headed by its kind, its Definition's
+//! name, then its identifier, as every surface heads it
+//! (`operate::surface::instance_heading`; ADR-0066,
 //! amendment 2026-12-08). Every Instance chosen is one table, newest started
 //! first, `--sort` by name, state, started or duration and `--order` as
 //! asked, the identifier breaking a tie (`operate::surface::instance_query`;
 //! the owner, 2026-12-08: *The instances, sorted by id does not help*); each
-//! Work Process's queue beneath it. An Instance takes no act of its own.
+//! Definition's queue beneath it. An Instance takes no act of its own.
 
 use observe::{WorkProcessInstance, WorkProcessInstances};
 use operate::surface::OperatorSurface;
 use operate::surface::english;
-use operate::surface::instance_heading::InstanceHeading;
+use operate::surface::instance_heading::{InstanceHeading, kind_name};
+use operate::surface::instance_path::{self, InstancePath};
 use operate::surface::instance_query::{InstanceQuery, duration_nanos};
 use operate::surface::scope_tree;
 
@@ -39,16 +43,17 @@ const HEADINGS: [&str; 10] = [
     "until",
     "correlation",
     "values",
-    "turns",
+    "path",
 ];
 
-/// The query the line states: where, the Work Process its argument names,
-/// the Instance `--instance` names, and the order (`operate::surface::
-/// instance_query`, the one every surface asks).
+/// The query the line states: where, the kind `--kind` names, the
+/// Definition its argument names, the Instance `--instance` names, and the
+/// order (`operate::surface::instance_query`, the one every surface asks).
 #[must_use]
 pub fn query(asked: &NounAsk) -> InstanceQuery {
     InstanceQuery {
         location: asked.location.clone(),
+        kind: asked.selectors.kind.clone(),
         work_process: asked.pattern.clone(),
         instance: asked.selectors.instance.clone(),
         sort: asked.sort.clone(),
@@ -81,7 +86,10 @@ pub fn over(
     if chosen.is_empty() {
         crate::say(
             to.output,
-            &format!("No Work Process runs at or beneath where it was asked — {source}"),
+            &format!(
+                "No Work Process, Receive Location or Send Location runs at or beneath where it \
+                 was asked — {source}"
+            ),
         );
         return 0;
     }
@@ -99,14 +107,15 @@ pub fn over(
     0
 }
 
-/// One Work Process's count of Instances, and the Messages that failed in
+/// One Definition's count of Instances, and the Messages that failed in
 /// its queue.
 fn queued(list: &WorkProcessInstances, to: &mut Writers<'_>) {
     crate::say(
         to.output,
         &format!(
-            "{} Work Process {}: {} Instance(s), {} failed in its queue",
+            "{} {} {}: {} Instance(s), {} failed in its queue",
             list.node,
+            kind_name(list.kind),
             list.work_process,
             list.instances.len(),
             list.failed_count
@@ -134,7 +143,7 @@ fn queued(list: &WorkProcessInstances, to: &mut Writers<'_>) {
 
 fn row(list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) -> Vec<String> {
     vec![
-        InstanceHeading::work_process(list, one).shown,
+        InstanceHeading::listed(list, one).shown,
         scope_tree::node(&list.node).to_string(),
         one.state.clone(),
         time::to_the_second(one.started_unix_nanos),
@@ -144,7 +153,7 @@ fn row(list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) -> Vec<
             .map_or_else(String::new, time::round_trip),
         pairs(&one.correlations),
         pairs(&one.values),
-        one.turns.to_string(),
+        InstancePath::of(&one.path).shown,
     ]
 }
 
@@ -180,6 +189,8 @@ fn opened(
     if json {
         let text = Json::document(|json| {
             json.string("node", &list.node);
+            json.string("kind", list.kind.word());
+            json.string("kind_name", kind_name(list.kind));
             json.string("work_process", &list.work_process);
             json.object("instance", |json| instance(json, list, one, now));
         });
@@ -188,8 +199,8 @@ fn opened(
     }
     let say = |to: &mut Writers<'_>, line: String| crate::say(to.output, &line);
     // A text surface has no tooltip: what each part of the heading is,
-    // beside it.
-    let heading = InstanceHeading::work_process(list, one);
+    // beside it, and each step of the path beneath it.
+    let heading = InstanceHeading::listed(list, one);
     say(
         to,
         format!("{} on {}: {}", heading.shown, list.node, one.state),
@@ -224,7 +235,20 @@ fn opened(
         format!("  correlation: {}", or_none(&pairs(&one.correlations))),
     );
     say(to, format!("  values: {}", or_none(&pairs(&one.values))));
-    say(to, format!("  turns: {}", one.turns));
+    let path = InstancePath::of(&one.path);
+    say(to, format!("  path: {}", or_none(&path.shown)));
+    let steps: Vec<Vec<String>> = one
+        .path
+        .iter()
+        .map(|hop| {
+            vec![
+                time::round_trip(hop.at_unix_nanos),
+                instance_path::said(hop),
+                hop.message.clone(),
+            ]
+        })
+        .collect();
+    text_table::write(to.output, "    ", &steps);
     say(to, "  history:".to_string());
     if one.earlier > 0 {
         say(to, format!("    ({} earlier)", one.earlier));
@@ -260,6 +284,8 @@ pub fn document(source: &str, chosen: &[WorkProcessInstances], now: i64) -> Stri
             for list in chosen {
                 json.object_value(|json| {
                     json.string("node", &list.node);
+                    json.string("kind", list.kind.word());
+                    json.string("kind_name", kind_name(list.kind));
                     json.string("work_process", &list.work_process);
                     json.number("failed_count", list.failed_count);
                     json.array("failed", |json| {
@@ -284,7 +310,10 @@ pub fn document(source: &str, chosen: &[WorkProcessInstances], now: i64) -> Stri
 
 /// One Instance's members, `one` of `list`.
 fn instance(json: &mut Json, list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) {
-    let heading = InstanceHeading::work_process(list, one);
+    let (heading, path) = (
+        InstanceHeading::listed(list, one),
+        InstancePath::of(&one.path),
+    );
     let ran = duration_nanos(one, now);
     json.string("instance", &one.instance);
     json.string("heading", &heading.shown);
@@ -311,7 +340,22 @@ fn instance(json: &mut Json, list: &WorkProcessInstances, one: &WorkProcessInsta
         }
     });
     json.number("earlier", one.earlier);
-    json.number("turns", one.turns);
+    json.array("path", |json| {
+        for hop in &one.path {
+            json.object_value(|json| {
+                json.string("step", &hop.step);
+                json.string("node", &hop.node);
+                json.string("definition", &hop.definition);
+                json.string("port", &hop.port);
+                json.string("message", &hop.message);
+                json.string("journey", &hop.journey);
+                json.moment("at", &time::document(hop.at_unix_nanos));
+                json.string("said", &instance_path::said(hop));
+            });
+        }
+    });
+    json.string("path_shown", &path.shown);
+    json.string("path_title", &path.title);
     json.moment("started", &time::document(one.started_unix_nanos));
     match one.stopped_unix_nanos {
         Some(stopped) => json.moment("stopped", &time::document(stopped)),
