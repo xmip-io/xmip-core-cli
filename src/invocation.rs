@@ -12,7 +12,7 @@ pub mod noun_arguments;
 pub mod report_arguments;
 pub mod secret_arguments;
 
-use observe::Act;
+use action::ActionId;
 use operate::surface::choice::SurfaceLine;
 use operate::surface::listener::{local_refusal, remote_refusal};
 
@@ -20,7 +20,7 @@ use crate::command::Command;
 use audit_arguments::AuditAsk;
 use certificate_arguments::CertificateAsk;
 use database_arguments::DatabaseAsk;
-use noun_arguments::Selectors;
+use noun_arguments::{Acting, Selectors};
 use report_arguments::ReportAsk;
 use secret_arguments::SecretAsk;
 
@@ -55,8 +55,11 @@ pub struct Invocation {
     /// What a noun's list asks, for `event-subscriptions`,
     /// `subscriptions`, `dead-messages` and `instances`.
     pub noun: Option<NounAsk>,
-    /// The act a noun's line takes on the one it names.
-    pub act: Option<Act>,
+    /// The action `--act` names on the type of what a list holds, by its
+    /// typed identifier (ADR-0052, amendment 2026-12-09).
+    pub act: Option<ActionId>,
+    /// Whether the action is taken (`--yes`), not only previewed.
+    pub yes: bool,
     /// Where `message` and `secret` stand.
     pub location: Option<String>,
     /// Where each Send Port's page of `message`'s list starts.
@@ -86,6 +89,7 @@ impl Invocation {
             audit: None,
             noun: None,
             act: None,
+            yes: false,
             location: None,
             from: 0,
             most: 0,
@@ -137,7 +141,7 @@ struct Read {
     audit: Option<AuditAsk>,
     audit_options: Vec<String>,
     selectors: Selectors,
-    act: Option<String>,
+    acting: Acting,
     certificate: Option<CertificateAsk>,
     secret: Option<SecretAsk>,
     report: Option<ReportAsk>,
@@ -155,7 +159,7 @@ impl Read {
         }
 
         let taken = noun_arguments::take_selector(args, index, &mut self.selectors)
-            .or_else(|| noun_arguments::take_act(&arg, &mut self.act))
+            .or_else(|| noun_arguments::take_act(args, index, &mut self.acting))
             .or_else(|| certificate_arguments::take(args, index, &mut self.certificate))
             .or_else(|| secret_arguments::take(args, index, &mut self.secret))
             .or_else(|| report_arguments::take(args, index, &mut self.report));
@@ -203,7 +207,7 @@ impl Read {
             // A status code is zero or negative, so '-22' is a word, not an
             // option.
             _ if arg.starts_with('-') && arg.parse::<i32>().is_err() => {
-                return Err(format!("'{arg}' is not an xmip option. Try 'xmip help'."));
+                return Err(format!("'{arg}' is not a xmip option. Try 'xmip help'."));
             }
             _ => self.words.push(arg),
         }
@@ -225,7 +229,7 @@ impl Read {
         };
 
         let Some((command, fewest, most)) = Command::named(word) else {
-            return Err(format!("'{word}' is not an xmip command. Try 'xmip help'."));
+            return Err(format!("'{word}' is not a xmip command. Try 'xmip help'."));
         };
         let arguments = self.words.len() - 1;
 
@@ -248,17 +252,17 @@ impl Read {
         }
         if self.who.is_some()
             && command != Command::Pause
-            && !(command.is_noun() && self.act.is_some())
+            && !(command.is_noun() && (self.acting.act.is_some() || self.acting.set))
         {
             return Err(
-                "--who only applies to 'pause' and to an act of 'event-subscriptions', \
-                        'subscriptions', 'dead-messages', 'message' or 'secret'."
+                "--who only applies to 'pause', to --act on 'event-subscriptions', \
+                        'subscriptions', 'dead-messages', 'message' or 'instances', and to \
+                        --set on 'secret'."
                     .to_string(),
             );
         }
 
-        let act = self.act.as_deref();
-        let refused = noun_arguments::misplaced(command, act)
+        let refused = noun_arguments::misplaced(command, &self.acting)
             .or_else(|| noun_arguments::foreign(command, &self.audit_options))
             .or_else(|| noun_arguments::stray(command, &self.noun_options))
             .or_else(|| certificate_arguments::refusal(command, self.certificate.as_ref(), named));
@@ -271,14 +275,10 @@ impl Read {
         } else {
             String::new()
         };
-        let noun_act = match command {
-            Command::Subscriptions => noun_arguments::subscription_act(act)?,
-            Command::DeadMessages => noun_arguments::dead_message_act(act)?,
-            Command::Message => noun_arguments::message_act(act, named)?,
-            Command::EventSubscriptions => noun_arguments::event_subscription_act(act),
-            Command::Instances => noun_arguments::instance_act(act)?,
-            _ => None,
-        };
+        let noun_act = noun_arguments::action(command, self.acting.act.as_deref())?;
+        if let Some(refused) = noun_arguments::unacted(command, named, noun_act) {
+            return Err(refused);
+        }
         let audit = self.audit.clone().unwrap_or_default();
         let out = self.certificate.as_ref().and_then(|ask| ask.out.as_deref());
         let database = (command == Command::Database)
@@ -287,7 +287,7 @@ impl Read {
             })
             .transpose()?;
         let secret = (command == Command::Secret)
-            .then(|| secret_arguments::ask(act, &argument, self.secret.as_ref()))
+            .then(|| secret_arguments::ask(self.acting.set, &argument, self.secret.as_ref()))
             .transpose()?;
         let node = self
             .certificate
@@ -327,6 +327,7 @@ impl Read {
                 selectors: self.selectors,
             }),
             act: noun_act,
+            yes: self.acting.yes,
             location: matches!(command, Command::Message | Command::Secret)
                 .then(|| audit.location.clone())
                 .flatten(),

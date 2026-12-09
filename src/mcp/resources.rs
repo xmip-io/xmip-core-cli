@@ -1,4 +1,4 @@
-//! The scope tree as MCP resources: every scope an Xmip URI (ADR-0027
+//! The scope tree as MCP resources: every scope a Xmip URI (ADR-0027
 //! clause 3). `resources/list` gives every scope the surface publishes, the
 //! templates are the tree, and `resources/read` drills as an operator does:
 //! the scope's row as `show` gives it, then the rows beneath it as `list`
@@ -76,7 +76,7 @@ pub fn read(server: &McpServer<'_>, id: &Value, parameters: Option<&Value>) -> S
         return error(
             Some(id),
             code::INVALID_PARAMS,
-            "resources/read needs an Xmip URI, xmip:///…",
+            "resources/read needs a Xmip URI, xmip:///…",
         );
     };
 

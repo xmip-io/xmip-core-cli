@@ -27,6 +27,9 @@ path = "src/main.rs"
 # runtime's rules it is composed of.
 operate = { workspace = true }
 runtime = { workspace = true }
+# Each list's --act: the type's actions and their preview (ADR-0052,
+# amendment 2026-12-09).
+action = { workspace = true }
 observe = { workspace = true }
 node = { workspace = true }
 # The two boundaries this build speaks and what a status code means
