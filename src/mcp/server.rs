@@ -280,7 +280,7 @@ fn initialize(json: &mut Json, parameters: Option<&Value>) {
 }
 
 // Whether a parsed line acts rather than reads: pause, resume, probe, a
-// noun's act, setting a secret, or a who.
+// noun's --act, even previewed, setting a secret, or a who.
 fn acts(invocation: &Invocation) -> bool {
     matches!(
         invocation.command,

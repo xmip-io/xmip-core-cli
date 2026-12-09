@@ -2,16 +2,18 @@
 //! cluster's nodes hold (ADR-0065, amendment 2026-09-29) — each one's
 //! number on its node, the subscriber, the cluster, the node, the action it
 //! subscribes to, its state, queued against capacity, delivered, missed and
-//! since — the members a node there does not hear, read-only, and pause,
-//! resume or remove on the one an act names. Which ones and in what order
-//! is `EventSubscriptionQuery`'s, the one every surface asks.
+//! since — the members a node there does not hear, read-only, and the
+//! action `--act` names on those the query selects, an Event
+//! subscription's (`acting`). Which ones and in what order is
+//! `EventSubscriptionQuery`'s, the one every surface asks.
 
-use observe::{Act, EventSubscription, Noun, Unheard};
+use action::ActionId;
+use observe::{EventSubscription, Unheard};
 use operate::surface::OperatorSurface;
 use operate::surface::english;
 use operate::surface::event_subscription_query::{self as query, EventSubscriptionQuery};
-use operate::surface::scope_tree;
 
+use crate::command::noun::acting;
 use crate::command::noun::{self, age, count};
 use crate::invocation::NounAsk;
 use crate::json::Json;
@@ -47,13 +49,13 @@ pub fn query(asked: &NounAsk) -> EventSubscriptionQuery {
     }
 }
 
-/// List what `asked` selects over `surface`, or take `act` on the one it
-/// names, as `who`.
+/// List what `asked` selects over `surface`; or preview `act` on what it
+/// selects, and take it as `who` where `yes`.
 pub fn over(
     surface: &dyn OperatorSurface,
     asked: &EventSubscriptionQuery,
-    act: Option<Act>,
-    (who, json): (&str, bool),
+    act: Option<ActionId>,
+    (who, yes, json): (&str, bool, bool),
     to: &mut Writers<'_>,
 ) -> i32 {
     let (listed, unheard) = surface.event_subscriptions();
@@ -61,11 +63,17 @@ pub fn over(
         Ok(chosen) => chosen,
         Err(refused) => return noun::refused(&refused, json, to.error),
     };
-    let unheard = asked.unheard(&unheard);
 
     match act {
-        Some(act) => taken(surface, asked, &chosen, (act, who), json, to),
-        None => listed_out(surface, (&chosen, &unheard), json, to),
+        Some(action) => acting::on(
+            surface,
+            action,
+            &chosen,
+            |one| &one.node,
+            (who, yes, json),
+            to,
+        ),
+        None => listed_out(surface, (&chosen, &asked.unheard(&unheard)), json, to),
     }
 }
 
@@ -163,75 +171,4 @@ fn row(entry: &EventSubscription) -> Vec<String> {
         english::figure(Some(entry.missed)),
         age(entry.since_unix_nanos),
     ]
-}
-
-// An act names one Event subscription: a node, by --location, and its
-// number, by --id. Anything else is refused before the node is asked.
-fn taken(
-    surface: &dyn OperatorSurface,
-    asked: &EventSubscriptionQuery,
-    chosen: &[EventSubscription],
-    (act, who): (Act, &str),
-    json: bool,
-    to: &mut Writers<'_>,
-) -> i32 {
-    let location = asked
-        .location
-        .as_deref()
-        .filter(|location| !location.is_empty());
-
-    let (Some(id), Some(location)) = (asked.id, location) else {
-        return refused_unnamed(act, to);
-    };
-    if scope_tree::node(location).is_empty() {
-        return refused_unnamed(act, to);
-    }
-
-    let mut on = chosen
-        .iter()
-        .filter(|entry| scope_tree::beneath(location, &entry.node));
-    let (Some(one), None) = (on.next(), on.next()) else {
-        crate::say(
-            to.error,
-            &format!(
-                "REFUSED: no Event subscription {id} is listed on {location}; it was removed, \
-                 or never made."
-            ),
-        );
-        return 1;
-    };
-
-    let acted = surface.act(
-        &one.node,
-        Noun::EventSubscription,
-        &one.id.to_string(),
-        act,
-        who,
-    );
-
-    if json {
-        noun::document(
-            &acted,
-            act,
-            |json| {
-                json.string("node", &one.node);
-                json.number("id", one.id);
-            },
-            to.output,
-        )
-    } else {
-        noun::said(&acted, to)
-    }
-}
-
-fn refused_unnamed(act: Act, to: &mut Writers<'_>) -> i32 {
-    crate::say(
-        to.error,
-        &format!(
-            "REFUSED: to {} an Event subscription, name its node with --location \
-             xmip:///<cluster>/node/<name> and its number with --id.",
-            act.word()
-        ),
-    );
-    2
 }
