@@ -160,7 +160,7 @@ fn the_line_names_the_work_process_where_and_the_instance_and_a_journey_s_action
 
     assert_eq!(
         refused(&["instances", "--retry"]),
-        "'--retry' is not an xmip option. Try 'xmip help'."
+        "'--retry' is not a xmip option. Try 'xmip help'."
     );
     assert!(
         refused(&["instances", "--act", "pause"])

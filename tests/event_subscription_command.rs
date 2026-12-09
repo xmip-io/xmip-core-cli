@@ -88,7 +88,7 @@ fn a_line_that_cannot_be_obeyed_is_said_so() {
         ),
         (
             "event-subscriptions --remove",
-            "'--remove' is not an xmip option",
+            "'--remove' is not a xmip option",
         ),
         ("event-subscriptions --id x", "--id needs"),
         (
