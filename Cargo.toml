@@ -85,16 +85,8 @@ audit-windows-event-log = { workspace = true }
 nix = { version = "0.32", default-features = false, features = ["signal", "user"] }
 audit-syslog = { workspace = true }
 
-[lints.rust]
-# deny, not forbid: Ctrl+C is the operating system's to hand over, and
-# `src/system/` is the one folder that asks it, each file lowering this at
-# its top with its reason.
-unsafe_code = "deny"
-
-[lints.clippy]
-too_many_lines = "warn"
-pedantic = { level = "warn", priority = -1 }
-missing_errors_doc = "warn"
-missing_panics_doc = "warn"
-unwrap_used = "warn"
-expect_used = "allow"
+# The workspace's lints, whose unsafe_code is deny: Ctrl+C is the operating
+# system's to hand over, and the file that asks it lowers it at its top with
+# its reason (test/Unsafe.Test.ps1).
+[lints]
+workspace = true
