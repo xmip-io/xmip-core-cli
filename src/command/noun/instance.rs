@@ -32,8 +32,8 @@ use operate::surface::instance_query::{InstanceQuery, duration_nanos};
 use operate::surface::instance_uri::{self, InstanceUri, kind_name};
 use operate::surface::scope_tree;
 
+use crate::command::noun;
 use crate::command::noun::acting::{self, Selected};
-use crate::command::noun::{self, count};
 use crate::invocation::NounAsk;
 use crate::json::Json;
 use crate::run::Writers;
