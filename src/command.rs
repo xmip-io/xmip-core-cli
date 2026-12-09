@@ -50,21 +50,21 @@ pub enum Command {
     Database,
     /// What the audit recorded (ADR-0062, amendment 2026-09-29).
     Audit,
-    /// The Event subscriptions the nodes hold, and an act on one (ADR-0065,
-    /// amendment 2026-09-29).
+    /// The Event subscriptions the nodes hold, and `--act` on those selected
+    /// (ADR-0065, amendment 2026-09-29).
     EventSubscriptions,
-    /// The Subscriptions the nodes route by, and an act on one (ADR-0013,
-    /// amendment 2026-09-30).
+    /// The Subscriptions the nodes route by, and `--act` on those selected
+    /// (ADR-0013, amendment 2026-09-30).
     Subscriptions,
-    /// What each node's Dead Message Queue keeps, and Replay on one
-    /// (ADR-0052, amendment 2026-10-01).
+    /// What each node's Dead Message Queue keeps, and `--act` on those
+    /// selected (ADR-0052, amendment 2026-10-01).
     DeadMessages,
-    /// The Messages that failed, and Retry or Dismiss on one
+    /// The Messages that failed, and `--act` on the Journeys selected
     /// (runtime-model.md section 13).
     Message,
     /// The Instances of each Work Process, and the Messages that failed in
-    /// its queue (runtime-model.md section 22; ADR-0066, amendment
-    /// 2026-11-25).
+    /// its queue, and `--act` on their Journeys (runtime-model.md section
+    /// 22; ADR-0066, amendment 2026-11-25).
     Instances,
     /// The secrets a node keeps, never a value, and Set on one (ADR-0019,
     /// amendment 2026-10-29).

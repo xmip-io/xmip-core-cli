@@ -63,15 +63,15 @@ pub fn take(
     Some(Ok(()))
 }
 
-/// What the line asks of `secret`: a list, or one set, from its act, its
-/// argument `name`, its options and the `kind` `--kind` names.
+/// What the line asks of `secret`: a list, or one set where `set` (`--set`),
+/// from its argument `name`, its options and the `kind` `--kind` names.
 ///
 /// # Errors
 ///
-/// A name or an option with no `--set`, an act other than `--set`, or a
-/// set naming no secret or no kind.
+/// A name or an option with no `--set`, or a set naming no secret or no
+/// kind.
 pub fn ask(
-    act: Option<&str>,
+    set: bool,
     name: &str,
     (asked, kind): (Option<&SecretAsk>, Option<&str>),
 ) -> Result<SecretAsk, String> {
@@ -80,7 +80,7 @@ pub fn ask(
         ..asked.cloned().unwrap_or_default()
     };
 
-    let Some(act) = act else {
+    if !set {
         return if !name.is_empty() || ask.kind.is_some() || ask.file.is_some() {
             Err(
                 "'secret <name>' needs --set, --kind and the value from --file or standard \
@@ -90,13 +90,8 @@ pub fn ask(
         } else {
             Ok(ask)
         };
-    };
-
-    if act != "set" {
-        return Err(format!(
-            "REFUSED: --{act}: a secret is set, and --set is its act."
-        ));
     }
+
     if name.is_empty() || ask.kind.is_none() {
         return Err(
             "REFUSED: to set a secret, name it and its kind: 'secret <name> --set \

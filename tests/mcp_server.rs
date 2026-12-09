@@ -209,7 +209,8 @@ fn a_line_that_acts_is_refused_whatever_reaches_it() {
         &node,
         "--message",
         "m",
-        "--replay",
+        "--act",
+        "replay",
     ]
     .iter()
     .map(ToString::to_string)

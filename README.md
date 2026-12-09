@@ -53,15 +53,16 @@ xmip database <server>
                           the schema version it holds (--from, --to, --out)
 xmip audit [pattern]      what the audit recorded, newest first
 xmip subscriptions [pattern]
-                          the Subscriptions the nodes route by; pause or resume one
+                          the Subscriptions the nodes route by; --act pause or
+                          resume those selected
 xmip event-subscriptions [pattern]
-                          the Event subscriptions the nodes hold; pause, resume or
-                          remove one
+                          the Event subscriptions the nodes hold; --act pause,
+                          resume or remove those selected
 xmip dead-messages [pattern]
                           the Messages no Subscription matched, in each node's Dead
-                          Message Queue; open one, or replay it
-xmip message [id]         list the Messages that failed, or retry or dismiss one,
-                          at a Send Port or a Work Process
+                          Message Queue; open one, or --act replay those selected
+xmip message [journey]    the Messages that failed, at a Send Port or a Work
+                          Process; --act resume or dismiss their Journeys
 xmip instances [work-process]
                           the Instances of each Work Process, Receive Location
                           and Send Location, running, waiting, failed or done, with
@@ -69,7 +70,8 @@ xmip instances [work-process]
                           Messages that failed in its queue; each named by its
                           Xmip URI, any step of it a --location; --kind chooses
                           one kind; with --instance <id>, one with its history;
-                          newest started first, or as --sort and --order ask
+                          newest started first, or as --sort and --order ask;
+                          --act resume or dismiss the Journeys that failed
 xmip secret [name]        the secrets a node keeps, never a value; with --set,
                           set one through the node
 xmip report [name]        every Report, quick or taking longer; with
@@ -86,10 +88,14 @@ xmip help                 this text
                           on Linux and macOS in /run/xmip or /var/run/xmip,
                           or the folder XMIP_RUNTIME_DIRECTORY names
 --snapshot <path>         a published snapshot to read, instead of the document's
---who <name>              with pause, or the act of subscriptions, event-subscriptions,
-                          dead-messages or message: who acts, instead of the current user;
-                          over --remote the node takes the act as your certificate's
-                          subject, over --local as the user you run as
+--act <action>            with subscriptions, event-subscriptions, dead-messages,
+                          message or instances: an action of the type they list, on
+                          every one the query selects; previewed, nothing taken
+--yes                     with --act: take it, on those it applies to
+--who <name>              with pause, --act or secret's --set: who acts, instead of
+                          the current user; over --remote the node takes the act as
+                          your certificate's subject, over --local as the user you
+                          run as
 ```
 
 Which surface a command reads is stated in `cli.toml` beside the
@@ -314,8 +320,8 @@ probes and changes nothing (ADR-0072, amendment 2026-11-10). A call is the line
 an operator would type, `--json` added, parsed by `Invocation::parse` and
 answered by `run::answer`, the dispatch the executable runs; its text is the command's
 JSON document, `isError` where the command exits non-zero, with what it said
-on stderr beneath. No act is a tool: `pause`, `resume`, the nouns' acts and
-`--who` are not arguments, a line that would act is REFUSED, and `probe` is
+on stderr beneath. No act is a tool: `pause`, `resume`, `--act` — even
+previewed — and `--who` are not arguments, a line that would act is REFUSED, and `probe` is
 left out because loading a library runs its code. Read only is the
 Observer's reach (ADR-0009, amendment 2026-09-06). A tool that answers
 moods, `health`, `list` and `show`, says in its description what each
@@ -339,6 +345,62 @@ machine it is the same line over Secure Shell (SSH), as every command is (ADR-00
 6): a client configured to start `ssh <host> xmip mcp` reaches that
 machine's Xmip with SSH's authentication, and Xmip adds no listener.
 
+## An action on what a list selects
+
+An action belongs to the type of an object, never to a list (ADR-0052,
+amendment 2026-12-09): a Subscription declares Pause and Resume, an Event
+subscription Pause, Resume and Remove, a Message in the Dead Message Queue
+Replay, and a Journey that failed Resume and Dismiss, once, in
+`xmip-core-action`, the declarations every surface reads. Each list that
+holds objects of one type takes `--act <action>`, the action's name in any
+case, looked up on that type (`ObjectType::action`); the type of each list
+is that of the trait its objects implement (`action::Actionable`), so the
+command line keeps no table of its own. An action the type does not declare
+is REFUSED, naming its actions, exit 2. Retry is no action: a failed
+Journey is resumed, and `--retry`, like `--pause`, `--resume`, `--remove`,
+`--replay` and `--dismiss`, is no xmip option.
+
+```text
+xmip subscriptions [pattern] [query] --act pause|resume [--yes] [--who <name>] [--json]
+xmip event-subscriptions [pattern] [query] --act pause|resume|remove [--yes] ...
+xmip dead-messages [pattern] [query] --act replay [--yes] ...
+xmip message [journey] --location <scope> --act resume|dismiss [--yes] ...
+xmip instances [work-process] [--instance <id>] --act resume|dismiss [--yes] ...
+```
+
+The action applies to every object the query selects, as the list would
+show them. Without `--yes` nothing is taken: the line says the one sentence
+a confirmation asks — `Pause 2 of the 3 Subscriptions selected? 1 does not
+apply.` — then each object, its node, the state it was listed in and
+whether the action applies to it, and why not where it does not, and exits
+0; under `--json` the preview is one document — `type`, `action`, `kind`,
+`asks`, `acted` false, `declines`, and `objects`, each with `node`,
+`target`, `state`, `applies` and `said`. Over a surface that declines every
+act — a snapshot, which is never acted on — the preview ends with
+`Nothing is taken here:` and why, in place of how to take it, and
+`declines` says the same; it is empty where the action is asked at a node's
+door (`OperatorSurface::declines`, the capability every surface reads to
+offer no act it would only decline). An action no node takes — one changed in
+`cluster.xmip`, or not yet available — applies to none, each greyed in its
+own words (`action::preview`, the words every surface greys in).
+With `--yes` the action is taken on those it applies to in one ask of the
+surface (`OperatorSurface::act`), which asks each node once with all of its
+own, each object carrying the state it was listed in, so its node refuses
+one that moved since. One line follows for each object: `OK.` where its
+node took it, `ASKED.` where it was written to Xmip Storage and its node
+takes it as soon as it runs (ADR-0014, amendment 2026-11-13), `REFUSED:`
+on stderr where it was not — with the node's words, or `not asked:` and
+why for one the action does not apply to; under `--json` one document, a
+result for each — `node`, `target`, `type`, `action`, `applied`,
+`outcome` and `said`. Over a surface that declines every act, `--yes` is
+refused once, up front, in its words — `REFUSED:` and why on stderr, under
+`--json` a document whose `refused` says it — and nothing is sent. The
+line exits 1 where any object was not taken or asked, where none was
+selected, or where the surface declines every act. The node audits each action as its
+type and action: `subscription.pause`, `event.remove`, `message.replay`,
+`journey.resume`, `journey.dismiss`. A snapshot is never acted on, and
+each object is declined in words. `--who` names who acts, as for `pause`.
+
 ## Subscriptions
 
 `xmip subscriptions` lists the Subscriptions the cluster's nodes route by
@@ -346,13 +408,13 @@ machine's Xmip with SSH's authentication, and Xmip adds no listener.
 Message up and opens a Journey; it is drawn in an Xmip Application and bound
 in a node's TOML. Each one's name, the cluster, the node, its filter, where
 it leads, its state, what it picked up, what it holds and since. One command
-for the noun, and the act an option on it:
+for the noun, and its actions on what it selects:
 
 ```text
 xmip subscriptions [pattern] --location <scope> --name <subscription>
   --sort <column> --order ascending|descending --json
-xmip subscriptions --location <node scope> --name <subscription> --pause|--resume
-  --who <name> --json
+xmip subscriptions [pattern] --location <scope> --name <subscription>
+  --act pause|resume --yes --who <name> --json
 ```
 
 The pattern is `*` and `?` over each Subscription's node, or its node and
@@ -377,20 +439,17 @@ the node is for, each role it declares with its meaning, a line each —
 2026-11-13; the owner, 2026-11-12: *what are nodes purpose*). Which
 Subscriptions a line selects and in what order is
 `operate::surface::subscription_query`'s, the one the web's Subscriptions view
-and `Get-XmipSubscription` ask. An act names one Subscription, by
-`--location` at its node and `--name`, or it is REFUSED before any node is
-asked (exit 2). Paused, the Messages a Subscription matches are held — kept
-in the Ledger, counted, not picked up — and a pause survives a
-restart of the node; resumed, it picks up what it held, oldest first. There
-is no `--remove`: a Subscription is added and removed in the TOML
-configuration of the Xmip Application that draws it, and the line is REFUSED
-in those words (exit 2). Over a live node the act is asked at the node's
-door, written to Xmip Storage and taken by the node that routes by the
-Subscription, audited there as `subscription.pause` or `subscription.resume`
-(ADR-0014, amendment 2026-11-13); a snapshot is never acted on, and the act
-is declined in words. `OK.` and exit 0 when it was taken, `ASKED.` and exit 0
-when it was asked and its node has not taken it yet — it takes it as soon as
-it runs — `REFUSED:` and exit 1 when it was not.
+and `Get-XmipSubscription` ask; `--act` takes an action on every one of them,
+previewed until `--yes` (*An action on what a list selects*). Paused, the
+Messages a Subscription matches are held — kept in the Ledger, counted, not
+picked up — and a pause survives a restart of the node; resumed, it picks up
+what it held, oldest first. Remove is none of its actions: a Subscription is
+added and removed in the TOML configuration of the Xmip Application that
+draws it, and `--act remove` is REFUSED naming Pause and Resume (exit 2).
+Over a live node the action is asked at the node's door, written to Xmip
+Storage and taken by the node that routes by the Subscription, audited there
+as `subscription.pause` or `subscription.resume` (ADR-0014, amendment
+2026-11-13).
 
 ## Event subscriptions
 
@@ -407,13 +466,13 @@ line each — `RX1: not hearing xmip:///CL1/node/TX1 since
 2026-10-02T12:00:00Z: connection refused` — and as `unheard` in `--json`,
 so no Event is missing silently.
 An Event subscription is not a Subscription: it hands Events to a Party, and picks no
-Message up. One command for the noun, and the act an option on it:
+Message up. One command for the noun, and its actions on what it selects:
 
 ```text
 xmip event-subscriptions [pattern] --location <scope> --id <n>
   --sort <column> --order ascending|descending --json
-xmip event-subscriptions --location <node scope> --id <n>
-  --pause|--resume|--remove --who <name> --json
+xmip event-subscriptions [pattern] --location <scope> --id <n>
+  --act pause|resume|remove --yes --who <name> --json
 ```
 
 The pattern is `*` and `?` over each Event subscription's node and the scope
@@ -421,16 +480,14 @@ it reaches; `--location`, `--sort` and `--order` mean what they mean for
 `audit`, and the columns are subscriber, cluster, node, action, state, queued,
 delivered, missed and since. Which Event subscriptions a line selects and in
 what order is `operate::surface::event_subscription_query`'s, the one the web's
-Event subscriptions view and `Get-XmipEventSubscription` ask. An act names
-one Event subscription, by `--location` at its node and `--id`, or it is
-REFUSED before any node is asked (exit 2); paused, an Event subscription
-keeps queuing and hands nothing over, resumed it hands over what queued,
-removed it is gone, each audited by its hub as `event.pause`,
-`event.resume` or `event.remove`. Over a live node the act is asked at the
-node's door, and today the node refuses it, since the hub that holds an
-Event subscription is another process's (open problem 303); a snapshot is
-never acted on, and the act is declined in words. `OK.` and exit 0 when it
-was taken, `REFUSED:` and exit 1 when it was not.
+Event subscriptions view and `Get-XmipEventSubscription` ask; `--act` takes
+an action on every one of them, previewed until `--yes` (*An action on what
+a list selects*). Paused, an Event subscription keeps queuing and hands
+nothing over, resumed it hands over what queued, removed it is gone, each
+audited by its hub as `event.pause`, `event.resume` or `event.remove`. Over
+a live node the action is asked at the node's door, and today the node
+refuses it, since the hub that holds an Event subscription is another
+process's (open problem 303).
 
 ## Dead Message Queue
 
@@ -442,13 +499,13 @@ declining. It is not a dead letter queue: a failed Message never goes there.
 A row is when it was received, the Message's identifier, the cluster, the
 node whose queue keeps it, the Receive Location it arrived at and how many
 Subscriptions declined it; a node publishes its oldest hundred. One command
-for the noun, and the act an option on it:
+for the noun, and its action on what it selects:
 
 ```text
 xmip dead-messages [pattern] --location <scope> --message <id>
   --sort <column> --order ascending|descending --json
-xmip dead-messages --location <node scope> --message <id> --replay
-  --who <name> --json
+xmip dead-messages [pattern] --location <scope> --message <id>
+  --act replay --yes --who <name> --json
 ```
 
 The pattern is `*` and `?` over each entry's node, or its node and Message as
@@ -461,18 +518,15 @@ Message Queue view and `Get-XmipDeadMessage` ask. `--message` alone opens
 the one Message: its gate verdicts, its promoted properties and every
 Subscription's decline, in the order written; `--json` carries them as
 `validation`, `promoted` and `declines`, each a list of `name` and `value`.
-`--replay`, once a Subscription is added or fixed, routes the Message again
-against the node's Subscriptions of now, opens a Journey for each match and
-takes it out of the queue, once; a Message that still matches nothing stays
-and the Replay is REFUSED in words. A Replay names one Message, by
-`--location` at its node and `--message`, or it is REFUSED before any node is
-asked (exit 2); `--pause`, `--resume` and `--remove` are no act on it (exit
-2). Over a live node the Replay is asked at the node's door, written to Xmip
-Storage and taken by the node whose queue keeps the Message, audited there
-as `dead-message.replay` (ADR-0014, amendment 2026-11-13); a snapshot is
-never acted on, and the Replay is declined in words. `OK.` and exit 0 when it
-was taken, `ASKED.` and exit 0 when its node has not taken it yet, `REFUSED:`
-and exit 1 when it was not.
+`--act replay`, once a Subscription is added or fixed, routes each Message
+selected again against its node's Subscriptions of now, opens a Journey for
+each match and takes it out of the queue, once; a Message that still matches
+nothing stays and its Replay is REFUSED in words. Replay is a Message's one
+action, and any other is REFUSED naming it (exit 2); it is previewed until
+`--yes` (*An action on what a list selects*). Over a live node the Replay is
+asked at the node's door, written to Xmip Storage and taken by the node
+whose queue keeps the Message, audited there as `message.replay` (ADR-0014,
+amendment 2026-11-13).
 
 ## A Work Process's Instances
 
@@ -486,6 +540,8 @@ or not*), the one its argument names where it names one:
 xmip instances [work-process] --location <uri> --instance <id> --json
 xmip instances --kind <work-process|receive-location|send-location>
 xmip instances --sort <name|state|started|duration> --order <ascending|descending>
+xmip instances [work-process] --location <scope> --instance <id>
+  --act resume|dismiss --yes --who <name> --json
 ```
 
 One table lists them, newest started first; `--sort` orders it by
@@ -522,10 +578,14 @@ its Send Port's failover took, since the operator asks where it went —
 named `…/SendPort/Billing/SendLocation/BillingHttps/Instance/<journey>`;
 `--kind` lists one kind alone, and a word
 that names none is refused (exit 2). Each Message that failed in the queue
-is listed with its Journey, its place and why, and the line that retries it,
-`xmip message <journey> --retry --location <node>`: an Instance takes no act
-of its own (exit 2), and a Message that failed it is retried or dismissed as
-every failed Message is, by the node that runs the Work Process.
+is listed with its Journey, its place and why, and the line that resumes or
+dismisses it, `xmip message <journey> --location <node> --act
+resume|dismiss`. An Instance declares no action of its own: `--act` on
+`instances` takes a Journey's action, Resume or Dismiss, on the Journeys of
+the Messages that failed in the queues of the Definitions selected —
+with `--instance`, on the one Journey that failed that Instance — previewed
+until `--yes` (*An action on what a list selects*), each taken as every
+failed Message's is, by the node that runs the Work Process.
 `--instance` opens one: its URI and its state, and beneath it each step of
 the URI with what it is, as a GUI's tooltip says it, and its own URI; its
 code and why where it failed, its keys and values, its path with each step
@@ -533,7 +593,7 @@ beneath it in words — `received at OrdersIn on RX1`, `work-processed by
 Order in parts on WP1`, `sent by Billing through BillingHttps on TX3`, each
 with when, the Message and the URI of its Definition on that node — and its history
 of Messages — when, what
-(started, arrived, due, made, published, failed, retried or dismissed), the
+(started, arrived, due, made, published, failed, resumed or dismissed), the
 Message and the Journey — the newest sixty-four, the earlier counted. A node
 publishes the newest twenty of each Work Process it runs; which are listed is
 `operate::surface::instance_query`'s, the one the web's Instances view and
@@ -542,8 +602,8 @@ each pair as `name` and `value`.
 
 ## A Message that failed
 
-`xmip message` lists the Messages that failed and retries or dismisses
-one (runtime-model.md section 13; ADR-0013). A Message travels to one Send
+`xmip message` lists the Messages that failed and resumes or dismisses
+their Journeys (runtime-model.md section 13; ADR-0013). A Message travels to one Send
 Port on each Journey; when every Send Location of its Port failed its tries it is written
 Failed, with why, and waits in its Port's queue. The node publishes, at the
 Port's scope `xmip:///<cluster>/node/<node>/SendPort/<Port>`, what the Port
@@ -576,30 +636,26 @@ not answered, Xmip Storage not answering the node, says `FAILED:` with the
 runtime's words and exits 1. `--json` carries the same as `listed` and
 `failure` beside `failed_messages`, with the same exit.
 
-With a Message's Journey named, the identifier is the argument, `--location` names the node that
-sends the Port or the Port's scope beneath it, and one act is required:
+`--act` takes a Journey's action, Resume or Dismiss, on the Journeys of the
+Messages the list shows — the page `--offset` and `--limit` say — or, with a
+Journey's identifier the argument, on that one alone; previewed until
+`--yes` (*An action on what a list selects*):
 
 ```text
-xmip message <id> --location <node or Send Port scope> --retry|--dismiss
-  --who <name> --json
+xmip message [journey] --location <scope> --offset <place> --limit <count>
+  --act resume|dismiss --yes --who <name> --json
 ```
 
-`--retry` writes it Active, its tries begun anew, and sends it again from
-the end of its Port's queue — or from its place, where it blocks its
-sequence; `--dismiss` writes it Dismissed, its history, Message
-and Stream kept, and takes it out of the queue. A Journey named with no
-act, an act with none named, or `--pause`, `--resume`, `--remove` or
-`--replay` cannot be obeyed (exit 2),
-and `--retry` and `--dismiss` apply to no other command; one with no
-`--location` on a node is REFUSED before any node is asked (exit 2). Over a
-live node the act is asked at the node's door, written to Xmip Storage and
-taken by the node that sends the Port, audited there as `message.retry` or
-`message.dismiss` (ADR-0014, amendment 2026-11-13); a snapshot is never
-acted on, and the act is declined in words. A Message that is no longer
-Failed, or a node that does not send its Port, is REFUSED in the node's
-words. `OK.` and exit 0 when it was taken, `ASKED.` and exit 0 when its node
-has not taken it yet, `REFUSED:` and exit 1 when it was not; `--json` carries `node`, `journey`, `act`, `applied`
-and `result`.
+Resume writes it Active, from its last checkpoint, its tries begun anew,
+and takes it up again from the end of its Port's queue — or from its place,
+where it blocks its sequence; Dismiss writes it Dismissed, its history,
+Message and Stream kept, and takes it out of the queue. A Journey named with
+no `--act` cannot be obeyed (exit 2): `message` alone lists. Over a live
+node the action is asked at the node's door, written to Xmip Storage and
+taken by the node that sends the Port, audited there as `journey.resume` or
+`journey.dismiss` (ADR-0014, amendment 2026-11-13). A Journey that is no
+longer Failed, or a node that does not send its Port, is REFUSED in the
+node's words.
 
 ## A secret
 

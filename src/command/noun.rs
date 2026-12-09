@@ -4,10 +4,12 @@
 //! (ADR-0052, amendment 2026-10-01), `message` (runtime-model.md section
 //! 13), `instances` (runtime-model.md section 22; ADR-0066, amendment
 //! 2026-11-25) and `secret` (ADR-0019, amendment 2026-10-29). Each lists what the
-//! line's query selects, or takes the one act it names on the one it names;
-//! what they share — a refused query, an act's sentence, an age — is said
-//! here once.
+//! line's query selects, or previews the action `--act` names on what it
+//! selects and, with `--yes`, takes it (ADR-0052, amendment 2026-12-09,
+//! [`acting`]); what they share — a refused query, an age — is said here
+//! once.
 
+pub mod acting;
 pub mod dead_message;
 pub mod event_subscription;
 pub mod instance;
@@ -18,7 +20,6 @@ pub mod subscription;
 use std::io::Write;
 
 use operate::surface::OperatorSurface;
-use operate::surface::acted::{ActOutcome, Acted};
 use xcore::Clock;
 
 use crate::command::Command;
@@ -36,45 +37,31 @@ pub fn answer(
     let json = invocation.json;
     let asked = invocation.noun.clone().unwrap_or_default();
     let location = invocation.location.as_deref();
+    let act = invocation.act;
+    let how = (who, invocation.yes, json);
+    let page = (invocation.from, invocation.most);
 
     match invocation.command {
-        Command::EventSubscriptions => event_subscription::over(
-            surface,
-            &event_subscription::query(&asked),
-            invocation.act,
-            (who, json),
-            to,
-        ),
-        Command::Subscriptions => subscription::over(
-            surface,
-            &subscription::query(&asked),
-            invocation.act,
-            (who, json),
-            to,
-        ),
-        Command::DeadMessages => dead_message::over(
-            surface,
-            &dead_message::query(&asked),
-            invocation.act,
-            (who, json),
-            to,
-        ),
-        Command::Instances => instance::over(surface, &asked, json, to),
-        Command::Message => match invocation.act {
-            Some(act) => message::over(
+        Command::EventSubscriptions => {
+            event_subscription::over(surface, &event_subscription::query(&asked), act, how, to)
+        }
+        Command::Subscriptions => {
+            subscription::over(surface, &subscription::query(&asked), act, how, to)
+        }
+        Command::DeadMessages => {
+            dead_message::over(surface, &dead_message::query(&asked), act, how, to)
+        }
+        Command::Instances => instance::over(surface, &asked, act, how, to),
+        Command::Message => match act {
+            Some(action) => message::over(
                 surface,
                 (location, &invocation.argument),
-                (act, who),
-                json,
+                page,
+                action,
+                how,
                 to,
             ),
-            None => message::list(
-                surface,
-                location,
-                (invocation.from, invocation.most),
-                json,
-                to,
-            ),
+            None => message::list(surface, location, page, json, to),
         },
         _ => match invocation.secret.as_ref().filter(|asked| asked.set) {
             Some(asked) => secret::set(
@@ -99,41 +86,6 @@ pub(crate) fn refused(said: &str, json: bool, error: &mut dyn Write) -> i32 {
     };
     crate::say(error, &said);
     2
-}
-
-/// What came of an act, as text: `OK.` or `ASKED.` on `output`,
-/// `REFUSED:` on `error`; exit 1 when it was refused.
-pub(crate) fn said(acted: &Acted, to: &mut Writers<'_>) -> i32 {
-    let line = acted.outcome.said(&acted.said);
-
-    if acted.outcome == ActOutcome::Refused {
-        crate::say(to.error, &line);
-        1
-    } else {
-        crate::say(to.output, &line);
-        0
-    }
-}
-
-/// What came of an act, as a document on `output`, opening with what names
-/// the one it was taken on; exit 1 when it was refused.
-pub(crate) fn document(
-    acted: &Acted,
-    act: observe::Act,
-    named: impl FnOnce(&mut Json),
-    output: &mut dyn Write,
-) -> i32 {
-    crate::say(
-        output,
-        &Json::document(|document| {
-            named(document);
-            document.string("act", act.word());
-            document.boolean("applied", acted.applied());
-            document.string("outcome", acted.outcome.word());
-            document.string("result", &acted.said);
-        }),
-    );
-    i32::from(acted.outcome == ActOutcome::Refused)
 }
 
 /// How long ago `observed` was, now.
