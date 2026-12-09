@@ -186,7 +186,14 @@ answered is one JSON document of one shape for every command: `pattern`,
 `source`, `matched`, and `scopes`, an object per scope. Pause and resume are
 the two acts the operator boundary carries (ADR-0027 clause 5); there is no
 start, stop or restart, because the thing that watches must not be able to
-stop the thing it watches. Who paused is `--who`, else the user the command
+stop the thing it watches. The node a scope is on takes its pause and resume
+at its door, as it takes a Subscription's: a paused node, stage (named where
+it begins, `<node>/SendPort` for the send stage), Receive Location, Send Port
+or Work Process takes no new work until it is resumed,
+and the command prints `OK.` where the node took it, `ASKED.` where it has
+not yet (both exit 0, `--json` saying `outcome`), and `REFUSED.` on stderr
+with the node's reason (exit 1); a snapshot refuses both (ADR-0014,
+amendment 2026-12-09). Who paused is `--who`, else the user the command
 runs as — `acted::who`, the rule `Suspend-XmipScope -Who` and the GUI
 follow. Over `--remote` no name crosses the wire: the node takes an act as
 the subject of the client certificate this side presented, only where its role
@@ -425,8 +432,10 @@ Ports its destination reaches, `send_ports` in a document (ADR-0013,
 amendment 2026-11-11) — state, picked-up, held and since. `xmip health`,
 `list` and `show` say on each record and row where its work came from and
 went, `from <from> → to <to>`, and a document's `from` and `to`, the
-runtime's words for the nearest thing the publication draws at or above it
-(`OperatorSurface::ends`; ADR-0052, amendment 2026-11-11). `xmip health`
+runtime's words for the scope where the publication draws it, else for the
+Receive Location, Subscription or Send Port drawn above it; nothing else
+beneath a node carries traffic or says either (`OperatorSurface::ends`;
+ADR-0052, amendments 2026-11-11 and 2026-12-09). `xmip health`
 says the cluster as every surface shows it, `cluster <short name>` and, in
 parentheses where the publisher names it, what a tooltip would carry; a
 document's `cluster` holds both, `shown` and `title` (`cluster_named`;
