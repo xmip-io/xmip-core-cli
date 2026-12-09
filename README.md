@@ -178,7 +178,13 @@ answered is one JSON document of one shape for every command: `pattern`,
 `source`, `matched`, and `scopes`, an object per scope. Pause and resume are
 the two acts the operator boundary carries (ADR-0027 clause 5); there is no
 start, stop or restart, because the thing that watches must not be able to
-stop the thing it watches. Who paused is `--who`, else the user the command
+stop the thing it watches. The node a scope is on takes its pause and resume
+at its door, as it takes a Subscription's: a paused node, stage, Receive
+Location, Send Port or Work Process takes no new work until it is resumed,
+and the command prints `OK.` where the node took it, `ASKED.` where it has
+not yet (both exit 0, `--json` saying `outcome`), and `REFUSED.` on stderr
+with the node's reason (exit 1); a snapshot refuses both (ADR-0014,
+amendment 2026-12-09). Who paused is `--who`, else the user the command
 runs as — `acted::who`, the rule `Suspend-XmipScope -Who` and the GUI
 follow. Over `--remote` no name crosses the wire: the node takes an act as
 the subject of the client certificate this side presented, only where its role

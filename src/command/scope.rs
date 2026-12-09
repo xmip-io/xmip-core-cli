@@ -7,7 +7,7 @@
 use std::io::Write;
 
 use operate::surface::OperatorSurface;
-use operate::surface::acted::{ScopeAction, ScopeOperation};
+use operate::surface::acted::{ActOutcome, ScopeAction, ScopeOperation};
 use operate::surface::english;
 use operate::surface::scope_item::ScopeItem;
 use operate::surface::scope_selection::ScopeSelection;
@@ -126,7 +126,9 @@ pub fn show_scope(
 /// Pause or resume every scope the argument selected, as `who`. A wildcard
 /// adds no reach: one act already reaches everything beneath the scope it
 /// names (ADR-0027), so a pattern names several subtrees rather than
-/// opening a wider one. The exit is non-zero unless every one was applied.
+/// opening a wider one. The exit is non-zero where any was refused; one
+/// asked of a node that has not taken it yet is not refused (ADR-0014,
+/// amendment 2026-12-09).
 pub fn apply(
     surface: &dyn OperatorSurface,
     chosen: &ScopeSelection,
@@ -160,6 +162,7 @@ pub fn apply(
             |json, operation| {
                 json.string("scope", &operation.scope);
                 json.boolean("applied", operation.applied);
+                json.string("outcome", operation.outcome.word());
                 json.string("result", &operation.result);
             },
             |json| json.string("action", word(action)),
@@ -167,12 +170,17 @@ pub fn apply(
         say(output, &document);
     } else {
         for operation in &done {
-            let said: &mut dyn Write = if operation.applied { output } else { error };
+            let said: &mut dyn Write = if refused(operation) { error } else { output };
             say(said, &operation.result);
         }
     }
 
-    i32::from(!done.iter().all(|operation| operation.applied))
+    i32::from(done.iter().any(refused))
+}
+
+/// Whether the node, or the surface before it, refused it.
+fn refused(operation: &ScopeOperation) -> bool {
+    operation.outcome == ActOutcome::Refused
 }
 
 /// The direct children of one scope, one row each.
@@ -210,8 +218,8 @@ pub fn list_scope(
     0
 }
 
-/// Pause or resume one scope and say what the runtime said: exit 1 where it
-/// was not applied.
+/// Pause or resume one scope and say what its node said: exit 1 where it
+/// was refused.
 pub fn apply_scope(
     surface: &dyn OperatorSurface,
     scope: &str,
@@ -227,16 +235,17 @@ pub fn apply_scope(
             json.string("scope", scope);
             json.string("action", word(action));
             json.boolean("applied", operation.applied);
+            json.string("outcome", operation.outcome.word());
             json.string("result", &operation.result);
         });
         say(output, &document);
-    } else if operation.applied {
-        say(output, &operation.result);
-    } else {
+    } else if refused(&operation) {
         say(error, &operation.result);
+    } else {
+        say(output, &operation.result);
     }
 
-    i32::from(!operation.applied)
+    i32::from(refused(&operation))
 }
 
 /// A pattern that named nothing, for a program: `--json` promises

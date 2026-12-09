@@ -101,19 +101,20 @@ impl OperatorSurface for FakeSurface {
         "a fake cannot be resumed".to_string()
     }
 
-    // A fake applies nothing it is asked to pause or resume.
+    // A fake answers a pause or a resume as its `acted` says, as a node
+    // answers it at its door; by default it takes nothing.
     fn control(&self, scope: &str, action: ScopeAction, who: &str) -> ScopeOperation {
-        let result = match action {
-            ScopeAction::Pause => self.pause_scope(scope, who),
-            ScopeAction::Resume => self.resume_scope(scope),
+        let acted = match self.acted.0 {
+            ActOutcome::Refused => Acted::declined(match action {
+                ScopeAction::Pause => self.pause_scope(scope, who),
+                ScopeAction::Resume => self.resume_scope(scope),
+            }),
+            outcome => Acted {
+                outcome,
+                said: self.acted.1.clone(),
+            },
         };
-
-        ScopeOperation {
-            scope: scope.to_string(),
-            action,
-            applied: false,
-            result,
-        }
+        ScopeOperation::of(scope, action, &acted)
     }
 
     fn run(&self) -> RunHeader {
