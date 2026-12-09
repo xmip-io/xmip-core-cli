@@ -45,6 +45,9 @@ pub struct FakeSurface {
     pub acted: (ActOutcome, String),
     /// Each act the fake was asked, in order: the action, its objects, who.
     pub asked: Mutex<Vec<(ActionId, Vec<Asked>, String)>>,
+    /// Why the fake declines every act, as a snapshot says; `None`, as a
+    /// node's door, by default.
+    pub declines: Option<String>,
     /// Told each read, its count, before the records are read: a test
     /// changes them, or stops a follow, there.
     pub on_read: Option<OnRead>,
@@ -65,6 +68,7 @@ impl FakeSurface {
             instances: Vec::new(),
             acted: (ActOutcome::Refused, "a fake takes no act".to_string()),
             asked: Mutex::new(Vec::new()),
+            declines: None,
             on_read: None,
         }
     }
@@ -175,6 +179,10 @@ impl OperatorSurface for FakeSurface {
             said: self.acted.1.clone(),
         };
         vec![acted; objects.len()]
+    }
+
+    fn declines(&self) -> Option<String> {
+        self.declines.clone()
     }
 }
 

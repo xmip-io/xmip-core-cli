@@ -142,7 +142,8 @@ confirmation asks, then each object, whether the action applies to it
 and why not, and exits 0. With --yes it is taken on those it applies
 to, each node asked once and each object carrying the state it was
 listed in, so its node refuses one that moved since; the node applies
-it and audits it, and a snapshot is never acted on. One line follows
-for each object, OK., ASKED. or REFUSED: and the node's words — under
---json one document, a result for each — and the line exits 1 where
-any was not taken."#;
+it and audits it. One line follows for each object, OK., ASKED. or
+REFUSED: and the node's words — under --json one document, a result
+for each — and the line exits 1 where any was not taken. A snapshot is
+never acted on: over one, --yes is REFUSED once, in its words, and
+nothing is sent."#;

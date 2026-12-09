@@ -286,13 +286,9 @@ fn an_action_is_previewed_on_what_the_query_selects_and_taken_only_with_yes() {
         ]),
         "",
     );
+    // Refused once, up front, in the snapshot's words: nothing is sent.
     assert_eq!(exit, 1);
-    assert!(
-        error.starts_with(&format!(
-            "REFUSED: Subscription 'edi' on {node}: {NOT_ACTED}"
-        )),
-        "{error}"
-    );
+    assert_eq!(error.trim_end(), format!("REFUSED: {NOT_ACTED}"));
 }
 
 #[test]

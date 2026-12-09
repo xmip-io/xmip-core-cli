@@ -11,6 +11,7 @@
 mod noun_support;
 
 use configure::fixture::{TestCluster, test_cluster};
+use operate::surface::snapshot::NOT_ACTED;
 use xmip_core_cli::command::Command;
 
 use noun_support::{Published, document, in_order, line, refused, run};
@@ -282,8 +283,9 @@ fn an_action_on_instances_takes_the_journeys_that_failed_there_or_the_one_that_f
         ]),
         "",
     );
+    // A snapshot refuses it once, up front, in its words: nothing is sent.
     assert_eq!(exit, 1);
-    assert!(error.starts_with("REFUSED: Journey 'j-1' on "), "{error}");
+    assert_eq!(error.trim_end(), format!("REFUSED: {NOT_ACTED}"));
 
     let (exit, _, error) = run(
         &surface,

@@ -196,6 +196,36 @@ fn yes_as_a_document_says_a_result_for_every_object() {
 }
 
 #[test]
+fn yes_over_a_surface_that_declines_every_act_is_refused_once_and_sends_nothing() {
+    // A snapshot says so before anything is asked (ADR-0052, amendment
+    // 2026-12-09): one refusal in its words, not one per object.
+    const WHY: &str = "a test's surface is never acted on";
+    for (list, action, _) in lists() {
+        let mut surface = surface();
+        surface.declines = Some(WHY.into());
+
+        let (exit, said, error) = run(
+            &surface,
+            &line(&[list, "--act", action, "--yes", "--who", "alice"]),
+            "",
+        );
+        assert_eq!(exit, 1, "{list}");
+        assert_eq!(said, "", "{list}");
+        assert_eq!(error.trim_end(), format!("REFUSED: {WHY}"), "{list}");
+
+        let (exit, said, error) = run(
+            &surface,
+            &line(&[list, "--act", action, "--yes", "--json"]),
+            "",
+        );
+        assert_eq!((exit, said.as_str()), (1, ""), "{list}");
+        assert_eq!(document(&error)["refused"], WHY, "{list}");
+
+        assert!(surface.asked.lock().expect("asked").is_empty(), "{list}");
+    }
+}
+
+#[test]
 fn an_action_the_type_does_not_declare_is_refused_naming_its_actions() {
     for (said, expected) in [
         (

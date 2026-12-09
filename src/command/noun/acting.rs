@@ -5,6 +5,8 @@
 //! on those it applies to, in one ask of the surface, which asks each node
 //! once; then what came of each object. Every object carries the state it
 //! was listed in, so the node that owns it refuses where it moved since.
+//! Over a surface that declines every act — a snapshot — `--yes` is refused
+//! once, in its words, and nothing is sent.
 
 use action::preview::{self, Found, Preview};
 use action::{ActionId, Actionable};
@@ -83,6 +85,17 @@ pub fn over(
     }
 }
 
+/// One refusal for the whole action, nothing asked: as a line on the error
+/// stream, or as a document.
+fn refused(why: &str, json: bool, to: &mut Writers<'_>) {
+    let said = if json {
+        Json::document(|json| json.string("refused", why))
+    } else {
+        format!("REFUSED: {why}")
+    };
+    crate::say(to.error, &said);
+}
+
 /// The preview, and nothing taken; over a surface that declines every act
 /// — a snapshot — why, in place of how to take it.
 fn previewed(
@@ -153,7 +166,9 @@ fn previewed(
 }
 
 /// The action taken on the objects it applies to, in one ask of the
-/// surface; each other object said not asked, and why.
+/// surface; each other object said not asked, and why. Refused once, with
+/// nothing asked, where it applies to none or the surface declines every
+/// act.
 fn taken(
     surface: &dyn OperatorSurface,
     seen: &Preview,
@@ -173,12 +188,14 @@ fn taken(
         .collect();
 
     if asked.is_empty() {
-        let said = if json {
-            Json::document(|json| json.string("refused", &seen.asks))
-        } else {
-            format!("REFUSED: {}", seen.asks)
-        };
-        crate::say(to.error, &said);
+        refused(&seen.asks, json, to);
+        return 1;
+    }
+    // A surface that declines every act — a snapshot — is refused once, up
+    // front, in its words, and nothing is sent (ADR-0052, amendment
+    // 2026-12-09).
+    if let Some(why) = surface.declines() {
+        refused(&why, json, to);
         return 1;
     }
 

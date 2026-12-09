@@ -2,7 +2,7 @@
 //! the action an option; no action lists the Messages that failed, paged; a
 //! list says plainly whether none failed or nothing is known; an action is
 //! previewed on the Journeys listed, the one named alone, and taken with
-//! --yes; a snapshot declines it as text and as a document.
+//! --yes; a snapshot declines it once, as text and as a document.
 
 #[path = "support/fake.rs"]
 mod fake;
@@ -293,16 +293,11 @@ fn a_snapshot_declines_an_action_as_text_and_as_a_document() {
         ]),
         "",
     );
+    // Refused once, up front, in the snapshot's words: nothing is sent.
     assert_eq!(exit, 1);
-    assert!(
-        error.starts_with(&format!(
-            "REFUSED: Journey 'j-1' on {}: {NOT_ACTED}",
-            sending.node
-        )),
-        "{error}"
-    );
+    assert_eq!(error.trim_end(), format!("REFUSED: {NOT_ACTED}"));
 
-    let (exit, json, _) = run(
+    let (exit, json, error) = run(
         &surface,
         &line(&[
             "message",
@@ -316,14 +311,6 @@ fn a_snapshot_declines_an_action_as_text_and_as_a_document() {
         ]),
         "",
     );
-    assert_eq!(exit, 1);
-    let read = document(&json);
-    let one = &read["results"][0];
-    assert_eq!(one["node"], sending.node.as_str());
-    assert_eq!(one["target"], "j-1");
-    assert_eq!(one["type"], "journey");
-    assert_eq!(one["action"], "Dismiss");
-    assert_eq!(one["applied"], false);
-    assert_eq!(one["outcome"], "refused");
-    assert_eq!(one["said"], NOT_ACTED);
+    assert_eq!((exit, json.as_str()), (1, ""));
+    assert_eq!(document(&error)["refused"], NOT_ACTED);
 }

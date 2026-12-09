@@ -390,8 +390,11 @@ takes it as soon as it runs (ADR-0014, amendment 2026-11-13), `REFUSED:`
 on stderr where it was not — with the node's words, or `not asked:` and
 why for one the action does not apply to; under `--json` one document, a
 result for each — `node`, `target`, `type`, `action`, `applied`,
-`outcome` and `said`. The line exits 1 where any object was not taken or
-asked, or where none was selected. The node audits each action as its
+`outcome` and `said`. Over a surface that declines every act, `--yes` is
+refused once, up front, in its words — `REFUSED:` and why on stderr, under
+`--json` a document whose `refused` says it — and nothing is sent. The
+line exits 1 where any object was not taken or asked, where none was
+selected, or where the surface declines every act. The node audits each action as its
 type and action: `subscription.pause`, `event.remove`, `message.replay`,
 `journey.resume`, `journey.dismiss`. A snapshot is never acted on, and
 each object is declined in words. `--who` names who acts, as for `pause`.
