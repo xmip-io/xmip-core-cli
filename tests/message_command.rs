@@ -33,7 +33,7 @@ fn published() -> Sending {
         cluster.scope(),
         cluster.with_role("sending").name
     );
-    let port = format!("{node}/send/invoices");
+    let port = format!("{node}/SendPort/invoices");
     let text = format!(
         "node = \"{}\"\n\n[[failed_messages]]\nnode = \"{node}\"\nsend_port = \"invoices\"\n\
          count = 2\nblocked = true\n\n[[failed_messages.messages]]\njourney = \"j-1\"\n\

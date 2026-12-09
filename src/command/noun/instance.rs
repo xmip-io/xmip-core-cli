@@ -1,5 +1,5 @@
 //! `xmip instances [work-process]`: the Instances of each Work Process,
-//! Receive Location and Send Location the nodes at or beneath `--location` run,
+//! Receive Location and Send Location at or beneath `--location`,
 //! `--kind` choosing one kind (runtime-model.md section 22; ADR-0066,
 //! amendments 2026-11-25 and 2026-12-09) — each running, waiting for a
 //! Message of its key until its deadline, failed with its code and why,
@@ -7,30 +7,36 @@
 //! node by node (`operate::surface::instance_path`) — and the Messages that
 //! failed in its queue, each by the Journey `xmip message <journey> --retry`
 //! or `--dismiss` names; with `--instance`, one opened with its history of
-//! Messages, beside its heading what each part of it is and beneath its path
-//! each step in words. Each Instance is headed by its kind, its Definition's
-//! name, then its identifier, as every surface heads it
-//! (`operate::surface::instance_heading`; ADR-0066,
-//! amendment 2026-12-08). Every Instance chosen is one table, newest started
-//! first, `--sort` by name, state, started or duration and `--order` as
-//! asked, the identifier breaking a tie (`operate::surface::instance_query`;
-//! the owner, 2026-12-08: *The instances, sorted by id does not help*); each
-//! Definition's queue beneath it. An Instance takes no act of its own.
+//! Messages, beneath its URI each step of it with what it is, and beneath
+//! its path each step in words. Each Instance is named by its complete Xmip
+//! URI — the cluster, the node, a Location's Port, its Definition by kind
+//! and name, then its identifier — as every surface names it, and any step
+//! of it is a `--location` that drills to what lies beneath it
+//! (`operate::surface::instance_uri`; ADR-0066, amendment 2026-12-09; the
+//! owner, 2026-12-09: *A guid does not tell a person what it is. A complete
+//! Xmip Uri does, drillable*). Every Instance chosen is one table, newest
+//! started first, `--sort` by name, state, started or duration and
+//! `--order` as asked, the identifier breaking a tie
+//! (`operate::surface::instance_query`; the owner, 2026-12-08: *The
+//! instances, sorted by id does not help*); each Definition's queue beneath
+//! it. An Instance takes no act of its own.
 
 use observe::{WorkProcessInstance, WorkProcessInstances};
 use operate::surface::OperatorSurface;
 use operate::surface::english;
-use operate::surface::instance_heading::{InstanceHeading, kind_name};
 use operate::surface::instance_path::{self, InstancePath};
 use operate::surface::instance_query::{InstanceQuery, duration_nanos};
+use operate::surface::instance_uri::{self, InstanceUri, kind_name};
 use operate::surface::scope_tree;
 
-use crate::command::noun::{self, count};
+use crate::command::noun;
 use crate::invocation::NounAsk;
 use crate::json::Json;
 use crate::run::Writers;
 use crate::text_table;
 use crate::time;
+
+mod document;
 
 /// The columns a person reads of an Instance.
 const HEADINGS: [&str; 10] = [
@@ -45,6 +51,9 @@ const HEADINGS: [&str; 10] = [
     "values",
     "path",
 ];
+
+/// How a text surface, which has no link, says a step of a URI is drilled.
+const DRILL: &str = "xmip instances --location <a step's URI> drills to what lies beneath it";
 
 /// The query the line states: where, the kind `--kind` names, the
 /// Definition its argument names, the Instance `--instance` names, and the
@@ -80,7 +89,7 @@ pub fn over(
         return opened(&chosen, id, (json, now), to);
     }
     if json {
-        crate::say(to.output, &document(&source, &chosen, now));
+        crate::say(to.output, &document::document(&source, &chosen, now));
         return 0;
     }
     if chosen.is_empty() {
@@ -104,19 +113,19 @@ pub fn over(
     for list in &chosen {
         queued(list, to);
     }
+    crate::say(to.output, &format!("({DRILL})"));
     0
 }
 
-/// One Definition's count of Instances, and the Messages that failed in
-/// its queue.
+/// One Definition, by its URI, its count of Instances, and the Messages
+/// that failed in its queue.
 fn queued(list: &WorkProcessInstances, to: &mut Writers<'_>) {
     crate::say(
         to.output,
         &format!(
-            "{} {} {}: {} Instance(s), {} failed in its queue",
-            list.node,
+            "{} {}: {} Instance(s), {} failed in its queue",
             kind_name(list.kind),
-            list.work_process,
+            InstanceUri::definition(list).uri,
             list.instances.len(),
             list.failed_count
         ),
@@ -143,7 +152,7 @@ fn queued(list: &WorkProcessInstances, to: &mut Writers<'_>) {
 
 fn row(list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) -> Vec<String> {
     vec![
-        InstanceHeading::listed(list, one).shown,
+        InstanceUri::listed(list, one).uri,
         scope_tree::node(&list.node).to_string(),
         one.state.clone(),
         time::to_the_second(one.started_unix_nanos),
@@ -188,24 +197,24 @@ fn opened(
     };
     if json {
         let text = Json::document(|json| {
-            json.string("node", &list.node);
-            json.string("kind", list.kind.word());
-            json.string("kind_name", kind_name(list.kind));
-            json.string("work_process", &list.work_process);
-            json.object("instance", |json| instance(json, list, one, now));
+            document::list_members(json, list);
+            json.object("instance", |json| document::instance(json, list, one, now));
         });
         crate::say(to.output, &text);
         return 0;
     }
     let say = |to: &mut Writers<'_>, line: String| crate::say(to.output, &line);
-    // A text surface has no tooltip: what each part of the heading is,
-    // beside it, and each step of the path beneath it.
-    let heading = InstanceHeading::listed(list, one);
-    say(
-        to,
-        format!("{} on {}: {}", heading.shown, list.node, one.state),
-    );
-    say(to, format!("  ({})", heading.title));
+    // A text surface has no link and no tooltip: each step of the URI
+    // beneath it, with what it is, and each step of the path beneath it.
+    let uri = InstanceUri::listed(list, one);
+    say(to, format!("{}: {}", uri.uri, one.state));
+    let steps: Vec<Vec<String>> = uri
+        .steps
+        .iter()
+        .map(|step| vec![step.shown.clone(), step.title.clone(), step.uri.clone()])
+        .collect();
+    text_table::write(to.output, "    ", &steps);
+    say(to, format!("  ({DRILL})"));
     say(
         to,
         format!(
@@ -245,6 +254,7 @@ fn opened(
                 time::round_trip(hop.at_unix_nanos),
                 instance_path::said(hop),
                 hop.message.clone(),
+                instance_uri::hop(hop),
             ]
         })
         .collect();
@@ -271,107 +281,4 @@ fn opened(
 
 fn or_none(text: &str) -> &str {
     if text.is_empty() { "none" } else { text }
-}
-
-/// The lists as one document, in the shape `xmip_operate.h` section 29
-/// writes them, how long each ran counted to `now` where it still runs.
-#[must_use]
-pub fn document(source: &str, chosen: &[WorkProcessInstances], now: i64) -> String {
-    Json::document(|json| {
-        json.string("source", source);
-        json.number("matched", count(chosen.len()));
-        json.array("work_process_instances", |json| {
-            for list in chosen {
-                json.object_value(|json| {
-                    json.string("node", &list.node);
-                    json.string("kind", list.kind.word());
-                    json.string("kind_name", kind_name(list.kind));
-                    json.string("work_process", &list.work_process);
-                    json.number("failed_count", list.failed_count);
-                    json.array("failed", |json| {
-                        for failed in &list.failed {
-                            json.object_value(|json| {
-                                json.string("journey", &failed.journey);
-                                json.number("sequence", failed.sequence);
-                                json.string("reason", &failed.reason);
-                            });
-                        }
-                    });
-                    json.array("instances", |json| {
-                        for one in &list.instances {
-                            json.object_value(|json| instance(json, list, one, now));
-                        }
-                    });
-                });
-            }
-        });
-    })
-}
-
-/// One Instance's members, `one` of `list`.
-fn instance(json: &mut Json, list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) {
-    let (heading, path) = (
-        InstanceHeading::listed(list, one),
-        InstancePath::of(&one.path),
-    );
-    let ran = duration_nanos(one, now);
-    json.string("instance", &one.instance);
-    json.string("heading", &heading.shown);
-    json.string("heading_title", &heading.title);
-    json.string("state", &one.state);
-    json.string("waits_for", &one.waits_for);
-    match one.until_unix_nanos {
-        Some(due) => json.moment("until", &time::document(due)),
-        None => json.null("until"),
-    }
-    pairs_of(json, "correlations", &one.correlations);
-    json.string("code", &one.code);
-    json.string("reason", &one.reason);
-    json.string("failed_by", &one.failed_by);
-    pairs_of(json, "values", &one.values);
-    json.array("history", |json| {
-        for entry in &one.history {
-            json.object_value(|json| {
-                json.moment("at", &time::document(entry.at_unix_nanos));
-                json.string("what", &entry.what);
-                json.string("message", &entry.message);
-                json.string("journey", &entry.journey);
-            });
-        }
-    });
-    json.number("earlier", one.earlier);
-    json.array("path", |json| {
-        for hop in &one.path {
-            json.object_value(|json| {
-                json.string("step", &hop.step);
-                json.string("node", &hop.node);
-                json.string("definition", &hop.definition);
-                json.string("port", &hop.port);
-                json.string("message", &hop.message);
-                json.string("journey", &hop.journey);
-                json.moment("at", &time::document(hop.at_unix_nanos));
-                json.string("said", &instance_path::said(hop));
-            });
-        }
-    });
-    json.string("path_shown", &path.shown);
-    json.string("path_title", &path.title);
-    json.moment("started", &time::document(one.started_unix_nanos));
-    match one.stopped_unix_nanos {
-        Some(stopped) => json.moment("stopped", &time::document(stopped)),
-        None => json.null("stopped"),
-    }
-    json.number("duration_nanos", ran);
-    json.string("duration", &english::lasted(ran));
-}
-
-fn pairs_of(json: &mut Json, name: &str, pairs: &[[String; 2]]) {
-    json.array(name, |json| {
-        for [key, value] in pairs {
-            json.object_value(|json| {
-                json.string("name", key);
-                json.string("value", value);
-            });
-        }
-    });
 }

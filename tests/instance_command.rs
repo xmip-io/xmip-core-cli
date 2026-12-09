@@ -6,7 +6,8 @@
 //! The list is newest started first, or as `--sort` and `--order` ask
 //! (ADR-0066, amendment 2026-12-08); it holds a Receive Location's and a
 //! Send Location's Instances too, `--kind` choosing one kind, and each says the
-//! path its Messages took (ADR-0066, amendment 2026-12-09).
+//! path its Messages took; each is named by its complete Xmip URI, every
+//! step of it a `--location` (ADR-0066, amendment 2026-12-09).
 
 #[path = "support/noun.rs"]
 mod noun_support;
@@ -47,6 +48,7 @@ fn published() -> (TestCluster, Published) {
          step = \"received\"\n\
          node = \"{node}\"\n\
          definition = \"OrdersIn\"\n\
+         port = \"Orders\"\n\
          message = \"m-1\"\n\
          at_unix_nanos = 1789126990000000000\n\
          [[work_process_instances.instances.path]]\n\
@@ -73,6 +75,7 @@ fn published() -> (TestCluster, Published) {
          node = \"{node}\"\n\
          kind = \"receive-location\"\n\
          work_process = \"OrdersIn\"\n\
+         port = \"Orders\"\n\
          [[work_process_instances.instances]]\n\
          instance = \"m-1\"\n\
          state = \"completed\"\n\
@@ -82,6 +85,7 @@ fn published() -> (TestCluster, Published) {
          step = \"received\"\n\
          node = \"{node}\"\n\
          definition = \"OrdersIn\"\n\
+         port = \"Orders\"\n\
          message = \"m-1\"\n\
          at_unix_nanos = 1789126990000000000\n",
         cluster.scope(),
@@ -91,12 +95,31 @@ fn published() -> (TestCluster, Published) {
     (cluster, published)
 }
 
-/// The places of the rows the Instances `ids` head, in the list written.
+/// The URI of `Order in parts` on the test cluster's first node.
+fn order_in_parts() -> String {
+    format!(
+        "{}/WorkProcess/Order%20in%20parts",
+        test_cluster().node_scope(0)
+    )
+}
+
+/// The URI of the Receive Location `OrdersIn`, of its Receive Port
+/// `Orders`, on the test cluster's first node.
+fn orders_in() -> String {
+    format!(
+        "{}/ReceivePort/Orders/ReceiveLocation/OrdersIn",
+        test_cluster().node_scope(0)
+    )
+}
+
+/// The places of the rows the Instances `ids` of `Order in parts` begin,
+/// each with its URI, in the list written.
 fn rows(text: &str, ids: &[&str]) -> Vec<usize> {
+    let process = order_in_parts();
     ids.iter()
         .map(|id| {
             text.lines()
-                .position(|row| row.contains(&format!("Work Process Order in parts · {id} ")))
+                .position(|row| row.starts_with(&format!("{process}/Instance/{id} ")))
                 .unwrap_or_else(|| panic!("no row of {id}: {text}"))
         })
         .collect()
@@ -159,18 +182,18 @@ fn the_line_names_the_work_process_where_and_the_instance_and_takes_no_act() {
 
 #[test]
 fn the_list_holds_a_receive_locations_instances_and_kind_chooses_one_kind() {
-    let (cluster, published) = published();
+    let (_, published) = published();
     let surface = published.surface();
-    let node = cluster.node_scope(0);
+    let location = orders_in();
     let (exit, every, error) = run(&surface, &line(&["instances"]), "");
     assert_eq!(exit, 0, "{error}");
     assert!(
-        every.contains("Receive Location OrdersIn · m-1 "),
-        "headed by its kind: {every}"
+        every.contains(&format!("{location}/Instance/m-1 ")),
+        "named by its URI, beneath its Receive Port: {every}"
     );
     assert!(
         every.contains(&format!(
-            "{node} Receive Location OrdersIn: 1 Instance(s), 0 failed in its queue"
+            "Receive Location {location}: 1 Instance(s), 0 failed in its queue"
         )),
         "{every}"
     );
@@ -178,13 +201,16 @@ fn the_list_holds_a_receive_locations_instances_and_kind_chooses_one_kind() {
     let (exit, received, _) = run(&surface, &received, "");
     assert_eq!(exit, 0);
     assert!(
-        received.contains("Receive Location OrdersIn · m-1 "),
+        received.contains(&format!("{location}/Instance/m-1 ")),
         "{received}"
     );
-    assert!(
-        !received.contains("Work Process Order in parts"),
-        "{received}"
-    );
+    assert!(!received.contains("/WorkProcess/"), "{received}");
+    // Any step of its URI is a location: its Receive Port holds it alone.
+    let port = location.replace("/ReceiveLocation/OrdersIn", "");
+    let (exit, at_port, _) = run(&surface, &line(&["instances", "--location", &port]), "");
+    assert_eq!(exit, 0);
+    assert!(at_port.contains("/Instance/m-1 "), "{at_port}");
+    assert!(!at_port.contains("/WorkProcess/"), "{at_port}");
     let (exit, _, refusal) = run(&surface, &line(&["instances", "--kind", "dead"]), "");
     assert_eq!(exit, 2, "a kind no Instance has");
     assert!(
@@ -236,12 +262,16 @@ fn the_list_says_each_instance_and_the_failed_messages_with_the_act_that_retries
     let node = cluster.node_scope(0);
     assert!(
         output.contains(&format!(
-            "{node} Work Process Order in parts: 2 Instance(s), 1 failed in its queue"
+            "Work Process {}: 2 Instance(s), 1 failed in its queue",
+            order_in_parts()
         )),
         "{output}"
     );
-    // Headed by its kind, its Work Process and its identifier (ADR-0066,
-    // amendment 2026-12-08).
+    assert!(
+        output.contains("xmip instances --location <a step's URI> drills"),
+        "how a step is drilled: {output}"
+    );
+    // Each named by its URI (ADR-0066, amendment 2026-12-09).
     assert!(
         in_order(row(&output, "i-1"), &["waiting", "2026-09-11 11:43:20"]),
         "{output}"
@@ -274,7 +304,7 @@ fn the_list_says_each_instance_and_the_failed_messages_with_the_act_that_retries
 }
 
 #[test]
-fn the_list_as_a_document_and_one_instance_opened_with_its_history() {
+fn the_list_as_a_document_names_each_instance_by_its_uri() {
     let (cluster, published) = published();
     let name = first_node(&cluster);
     let surface = published.surface();
@@ -316,26 +346,53 @@ fn the_list_as_a_document_and_one_instance_opened_with_its_history() {
         None,
         "the path replaces the count"
     );
+    let process = order_in_parts();
+    assert_eq!(list["uri"], process.as_str());
+    let one = &list["instances"][1];
+    assert_eq!(one["uri"], format!("{process}/Instance/i-1"));
+    assert_eq!(one.get("heading"), None, "the URI replaces the heading");
+    let steps: Vec<&str> = one["uri_steps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|step| step["kind"].as_str())
+        .collect();
+    assert_eq!(steps, ["cluster", "node", "WorkProcess", "Instance"]);
+    assert_eq!(one["uri_steps"][2]["uri"], process.as_str());
+    assert_eq!(one["uri_steps"][2]["shown"], "WorkProcess/Order in parts");
     assert_eq!(
-        list["instances"][1]["heading"],
-        "Work Process Order in parts · i-1"
+        one["path"][0]["uri"],
+        orders_in(),
+        "a hop by its Definition's URI"
     );
-    assert!(
-        list["instances"][1]["heading_title"]
-            .as_str()
-            .is_some_and(|title| title.starts_with("Work Process: ")),
-        "{list}"
-    );
+}
 
+#[test]
+fn one_instance_opened_says_its_uri_its_path_and_its_history() {
+    let (cluster, published) = published();
+    let name = first_node(&cluster);
+    let surface = published.surface();
+    let process = order_in_parts();
     let (exit, opened, _) = run(&surface, &line(&["instances", "--instance", "i-1"]), "");
     assert_eq!(exit, 0);
     assert!(
-        opened.contains("Work Process Order in parts · i-1 on "),
+        opened.starts_with(&format!("{process}/Instance/i-1: waiting")),
         "{opened}"
     );
-    // A text surface says beside the heading what its tooltip would.
+    // A text surface lists beneath the URI each step and what it is, as a
+    // GUI's tooltip says it.
     assert!(
-        opened.contains("(Work Process: what it is, a run of a Work Process"),
+        in_order(
+            &opened,
+            &[
+                "WorkProcess/Order in parts",
+                "The Work Process Order in parts, by its configured name: each Instance a run \
+                 of it, which keeps its own values and waits for Messages of its key",
+                &process,
+                "Instance/i-1",
+                "The Instance i-1: its identifier, the Journey of the Message that started it",
+            ]
+        ),
         "{opened}"
     );
     assert!(

@@ -56,9 +56,12 @@ pub fn write_templates(json: &mut Json) {
             json,
             ("xmip:///{cluster}/node/{node}/{+path}", "beneath a node"),
             &format!(
-                "What a node runs, as its path beneath the node: a stage ({}) and what runs \
-                 there, and the rest the node publishes; list a node to see it.",
-                node::Stage::WORDS.join(", ")
+                "What a node runs, as its path beneath the node: each artifact by its kind ({}) \
+                 and its name, a Location beneath its Port, and the rest the node publishes; \
+                 list a node to see it.",
+                node::artifact::ArtifactKind::ALL
+                    .map(node::artifact::ArtifactKind::word)
+                    .join(", ")
             ),
         );
     });

@@ -73,8 +73,8 @@ fn session_script(node: &str, orders: &str) -> String {
 #[test]
 fn a_session_reads_the_scope_tree_and_answers_by_the_commands() {
     let cluster = test_cluster();
-    let orders = format!("{}/receive/orders", cluster.node_scope(0));
-    let billing = format!("{}/send/billing", cluster.node_scope(1));
+    let orders = format!("{}/ReceiveLocation/orders", cluster.node_scope(0));
+    let billing = format!("{}/SendPort/billing", cluster.node_scope(1));
     let records = vec![
         leaf(&orders, Health::Holding, 70, "disk full"),
         leaf(&billing, Health::Fine, 0, ""),

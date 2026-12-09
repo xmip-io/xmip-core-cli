@@ -45,9 +45,10 @@ pub const USAGE: &str = r#"xmip — the Xmip command line
                             Location and Send Location, newest started
                             first, running, waiting, failed or done, with
                             their values and the path their Messages took,
-                            and the Messages that failed in its queue;
-                            --kind chooses one kind; with --instance <id>,
-                            one with its history
+                            and the Messages that failed in its queue; each
+                            named by its Xmip URI, any step of it a
+                            --location; --kind chooses one kind; with
+                            --instance <id>, one with its history
   xmip secret [name]        the secrets a node keeps, never a value; with
                             --set, set one through the node
   xmip report [name]        every Report, quick or taking longer; with
@@ -82,7 +83,9 @@ the GUI's filter box matches (ADR-0059 clauses 7 and 8).
                                          where its save is not its peers',
                                          Done where a later start of the
                                          node is its member
-  xmip list "xmip:///CL1/*/receive"      beneath every receive
+  xmip list "xmip:///CL1/node/*/ReceivePort"
+                                         each node's Receive Ports, their
+                                         Receive Locations beneath them
 
 CL1 and RX1 are names a cluster's file gives; they mean nothing to Xmip,
 and a node receives because it declared receive, never because of its name.
@@ -246,7 +249,7 @@ runs in this process, or the oldest its publication carries
   --limit <count>           the most of each Port; a hundred if unsaid
 
   xmip message --location xmip:///CL1/node/TX1
-  xmip message --location xmip:///CL1/node/TX1/send/invoices --offset 40
+  xmip message --location xmip:///CL1/node/TX1/SendPort/invoices --offset 40
 
 With an <id>, --location names the node that sends its Port, or the
 Port's scope beneath it, and one act is required:
@@ -258,7 +261,7 @@ Port's scope beneath it, and one act is required:
                             Message and Stream kept, and taken out of
                             the Port's queue
 
-  xmip message <id> --location xmip:///CL1/node/TX1/send/invoices --retry
+  xmip message <id> --location xmip:///CL1/node/TX1/SendPort/invoices --retry
   xmip message <id> --location xmip:///CL1/node/TX1 --dismiss --who alice
 
 certificate makes and signs the certificates a cluster's own

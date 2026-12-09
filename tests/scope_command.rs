@@ -35,13 +35,13 @@ fn list_shows_one_row_per_child_with_its_rolled_mood_and_figures() {
     let cluster = test_cluster();
     let surface = FakeSurface::new(vec![
         leaf(
-            &format!("{}/receive/orders", cluster.node_scope(0)),
+            &format!("{}/ReceiveLocation/orders", cluster.node_scope(0)),
             Health::Fine,
             0,
             "",
         ),
         leaf(
-            &format!("{}/send/billing", cluster.node_scope(1)),
+            &format!("{}/SendPort/billing", cluster.node_scope(1)),
             Health::Working,
             0,
             "",
@@ -67,7 +67,7 @@ fn list_shows_one_row_per_child_with_its_rolled_mood_and_figures() {
 #[test]
 fn show_says_the_evidence_beneath_the_row() {
     let cluster = test_cluster();
-    let at = format!("{}/receive/orders", cluster.node_scope(0));
+    let at = format!("{}/ReceiveLocation/orders", cluster.node_scope(0));
     let surface = FakeSurface::new(vec![leaf(&at, Health::Holding, 70, "disk full")]);
 
     let (exit, output) = shown(&surface, &at, false);
@@ -130,15 +130,20 @@ fn a_row_that_is_not_fine_names_the_leaf_to_drill_to() {
     let cluster = test_cluster();
     let node = cluster.node_scope(0);
     let surface = FakeSurface::new(vec![
-        leaf(&format!("{node}/receive/http/json"), Health::Fine, 0, ""),
         leaf(
-            &format!("{node}/receive/sftp/xml"),
+            &format!("{node}/ReceiveLocation/http/json"),
+            Health::Fine,
+            0,
+            "",
+        ),
+        leaf(
+            &format!("{node}/ReceiveLocation/sftp/xml"),
             Health::Done,
             90,
             "refused: key",
         ),
     ]);
-    let worst = format!("  worst {node}/receive/sftp/xml: refused: key");
+    let worst = format!("  worst {node}/ReceiveLocation/sftp/xml: refused: key");
 
     let (_, list) = listed(&surface, &format!("{}/node", cluster.scope()), false);
     let (_, show) = shown(&surface, &cluster.scope(), false);
@@ -162,14 +167,14 @@ fn a_node_s_row_says_what_the_node_is_for() {
             0,
             "declares receiving; Node capabilities online; x",
         ),
-        leaf(&format!("{at}/receive/orders"), Health::Fine, 0, ""),
+        leaf(&format!("{at}/ReceiveLocation/orders"), Health::Fine, 0, ""),
     ]);
     let purpose = node_capability::purpose(&["receiving"]);
 
     let (_, list) = listed(&surface, &format!("{}/node", cluster.scope()), false);
     let (_, show) = shown(&surface, &at, false);
     let (_, json) = shown(&surface, &at, true);
-    let (_, stage) = shown(&surface, &format!("{at}/receive"), true);
+    let (_, stage) = shown(&surface, &format!("{at}/ReceiveLocation"), true);
 
     let lines: Vec<&str> = list.split('\n').collect();
     let row = lines

@@ -66,8 +66,9 @@ xmip instances [work-process]
                           the Instances of each Work Process, Receive Location
                           and Send Location, running, waiting, failed or done, with
                           their values and the path their Messages took, and the
-                          Messages that failed in its queue; --kind chooses one
-                          kind; with --instance <id>, one with its history;
+                          Messages that failed in its queue; each named by its
+                          Xmip URI, any step of it a --location; --kind chooses
+                          one kind; with --instance <id>, one with its history;
                           newest started first, or as --sort and --order ask
 xmip secret [name]        the secrets a node keeps, never a value; with --set,
                           set one through the node
@@ -475,14 +476,14 @@ and exit 1 when it was not.
 
 ## A Work Process's Instances
 
-`xmip instances [work-process]` lists the Instances of each Work Process the
-nodes at or beneath `--location` run (runtime-model.md section 22; ADR-0066,
+`xmip instances [work-process]` lists the Instances of each Work Process at
+or beneath `--location` (runtime-model.md section 22; ADR-0066,
 amendment 2026-11-25; the owner, 2026-11-25: *A Work Process is like an
 Orchestration in BizTalk. So it is aware via subscriptions, even when running
 or not*), the one its argument names where it names one:
 
 ```text
-xmip instances [work-process] --location <scope> --instance <id> --json
+xmip instances [work-process] --location <uri> --instance <id> --json
 xmip instances --kind <work-process|receive-location|send-location>
 xmip instances --sort <name|state|started|duration> --order <ascending|descending>
 ```
@@ -492,14 +493,21 @@ One table lists them, newest started first; `--sort` orders it by
 or a duration greatest first and a word ascending unless `--order` says,
 the identifier only breaking a tie (ADR-0066, amendment 2026-12-08; the
 owner: *The instances, sorted by id does not help*); a column it does not
-take is refused (exit 2). Beneath it, each Work Process says on which node
-it runs, how many Instances the list holds and how many Messages that
-failed wait in its queue. Each Instance shows its node, when it started and
-how long it ran — to its stop, or to now — and its
-heading — its kind, its Work Process's name, then its identifier, the
-Journey of the Message that started it: `Work Process Order in parts ·
-0198…`, as every surface heads it (`operate::surface::instance_heading`;
-ADR-0066, amendment 2026-12-08) — and whether it is running, waiting,
+take is refused (exit 2). Beneath it, each Work Process says its kind and
+its URI, how many Instances the list holds and how many Messages that
+failed wait in its queue. Each Instance is named by its complete Xmip URI
+— the cluster, the node that runs its Definition, a Location's Port, the
+Definition by its kind and name, then its identifier, the Journey of the
+Message that started it:
+`xmip:///<cluster>/node/<node>/WorkProcess/Order%20in%20parts/Instance/0198…`,
+each name percent-encoded as a segment holds it, as every surface names it
+(`operate::surface::instance_uri`; ADR-0066, amendment 2026-12-09; the
+owner, 2026-12-09: *A guid does not tell a person what it is. A complete
+Xmip Uri does, drillable*). Every step of it is a `--location` that drills
+to what lies beneath it — the cluster, the node, the Port, the Definition,
+the Instance alone — and, the node left out, the same Definition on every
+node (ADR-0027, amendment 2026-10-06). Each shows its node, when it started
+and how long it ran — to its stop, or to now — and whether it is running, waiting,
 failed, dismissed or completed, what it waits for — `message`, `time` or
 both — until its earliest deadline, each Correlation it holds a key in with
 the key, its own values and its path: each node a Message of it took a step
@@ -508,21 +516,22 @@ turns it replaces having said nothing of where (ADR-0066, amendment
 2026-12-09; open problem 445; the owner, 2026-12-08: *jumps between
 processes or nodes is instructive. The number presented now is
 uninformative*). A Receive Location's Instances are listed too, each a
-Message it received, headed `Receive Location OrdersIn · <message>`, and a
-Send Location's, each a Journey it sent a Message on — the Location its
-Send Port's failover took, since the operator asks where it went —
-headed `Send Location BillingHttps · <journey>`, its Send Port named in
-the path and in parentheses; `--kind` lists one kind alone, and a word
+Message it received, named `…/ReceivePort/Orders/ReceiveLocation/OrdersIn/Instance/<message>`,
+and a Send Location's, each a Journey it sent a Message on — the Location
+its Send Port's failover took, since the operator asks where it went —
+named `…/SendPort/Billing/SendLocation/BillingHttps/Instance/<journey>`;
+`--kind` lists one kind alone, and a word
 that names none is refused (exit 2). Each Message that failed in the queue
 is listed with its Journey, its place and why, and the line that retries it,
 `xmip message <journey> --retry --location <node>`: an Instance takes no act
 of its own (exit 2), and a Message that failed it is retried or dismissed as
 every failed Message is, by the node that runs the Work Process.
-`--instance` opens one: its heading and, in parentheses, what each part of
-it is, as a GUI's tooltip says it; its state, its code and why where it
-failed, its keys and values, its path with each step beneath it in words —
-`received at OrdersIn on RX1`, `work-processed by Order in parts on WP1`,
-`sent by Billing through BillingHttps on TX3`, each with when and the Message — and its history
+`--instance` opens one: its URI and its state, and beneath it each step of
+the URI with what it is, as a GUI's tooltip says it, and its own URI; its
+code and why where it failed, its keys and values, its path with each step
+beneath it in words — `received at OrdersIn on RX1`, `work-processed by
+Order in parts on WP1`, `sent by Billing through BillingHttps on TX3`, each
+with when, the Message and the URI of its Definition on that node — and its history
 of Messages — when, what
 (started, arrived, due, made, published, failed, retried or dismissed), the
 Message and the Journey — the newest sixty-four, the earlier counted. A node
@@ -537,7 +546,7 @@ each pair as `name` and `value`.
 one (runtime-model.md section 13; ADR-0013). A Message travels to one Send
 Port on each Journey; when every Send Location of its Port failed its tries it is written
 Failed, with why, and waits in its Port's queue. The node publishes, at the
-Port's scope `xmip:///<cluster>/node/<node>/send/<Port>`, what the Port
+Port's scope `xmip:///<cluster>/node/<node>/SendPort/<Port>`, what the Port
 sent, what failed, how many failed wait in its queue and the last that
 failed and why. With no Journey named, every Message that failed at or beneath
 `--location` — a cluster, a node or one Send Port's scope — is listed Port by
