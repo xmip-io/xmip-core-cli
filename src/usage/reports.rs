@@ -13,10 +13,20 @@ that presents what a Quest probes is opened with:
                             or a cluster's cluster.xmip with --node
   --node <node>             the node a cluster.xmip is sliced for
   --parameter <choice>      what it is opened for, as its entry names:
-                            the regulation, one of GDPR, PDL,
-                            CLOUD Act, e-Evidence, Data Act and
-                            AI Act, or one a module adds; quote a
-                            name that holds a space
+                            the regulation: GDPR, PDL, CLOUD Act,
+                            e-Evidence, Data Act or AI Act; of the
+                            laws that reach what a provider holds,
+                            FISA 702, FISA,
+                            Executive Order 12333,
+                            National Security Letters,
+                            Investigatory Powers Act,
+                            National Intelligence Law,
+                            Yarovaya Law, Assistance and Access Act
+                            and IT Act; of the European Union's,
+                            NIS2, DORA, eIDAS, EHDS and EUCI; of
+                            Sweden's, Säkerhetsskyddslagen, KSF and
+                            Bokföringslagen; or one a module adds;
+                            quote a name that holds a space
   --row <name>              one row of its second level in full: a
                             requirement, what is behind it and the
                             actions that close it

@@ -4,7 +4,8 @@
 //! the command that presents it or how it is probed; and one opened, its
 //! Quest probing a node's configuration (ADR-0072, amendment 2026-11-10).
 //! The list, each entry's kind, what a probe finds and every refusal are
-//! the runtime's (`runtime::report`), each probe audited by it as
+//! the runtime's (`runtime::report`), the Regulation Report offering each
+//! regulation module's (`operate::reports`), each probe audited by it as
 //! `quest.probe` under program `xmip`, where this executable's records go,
 //! and read back from there. `--json` is the runtime's document whole.
 
@@ -141,10 +142,12 @@ enum Opened {
 }
 
 // The runtime's answer to `act`, its records audited under the program the
-// arguments name, where they say.
+// arguments name, where they say; every regulation in a module of its own
+// carried first, as the library every other surface loads carries it.
 fn ask(act: &str, arguments: &Value) -> Result<String, String> {
     let audit =
         |program: &str, stated: Option<&Path>| ProgramAudit::new(program, FileSink::stated(stated));
+    operate::reports::regulated();
 
     runtime::report::act(act, &arguments.to_string(), usize::MAX, &audit).map_err(|unanswered| {
         match unanswered {
