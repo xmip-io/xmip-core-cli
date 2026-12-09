@@ -6,7 +6,6 @@
 mod fake;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use configure::fixture::test_cluster;
 use fake::{FakeSurface, SEEN, leaf};
@@ -15,6 +14,7 @@ use operate::surface::run_header::RunHeader;
 use operate::surface::scope_selection::ScopeSelection;
 use operate::surface::scope_tree::ROOT;
 use serde_json::Value;
+use xcore::wake::Revision;
 use xmip_core_cli::command::{follow, health};
 use xmip_core_cli::time;
 
@@ -177,7 +177,7 @@ fn follow_emits_a_line_only_when_health_changes() {
     // Five synthetic publication notices: the first emits, the second and
     // third repeat and emit nothing, the fourth sees the change, and the
     // fifth stops the follow.
-    let stop = Arc::new(AtomicBool::new(false));
+    let stop = Arc::new(Revision::new());
     let stopping = Arc::clone(&stop);
     let calm = leaf(&format!("{}/receive/orders", here()), Health::Fine, 0, "");
     let mut surface = estate();
@@ -186,7 +186,7 @@ fn follow_emits_a_line_only_when_health_changes() {
             *records.lock().expect("records") = vec![calm.clone()];
         }
         if reads == 5 {
-            stopping.store(true, Ordering::Release);
+            stopping.raise();
         }
     }));
     let mut output = Vec::new();

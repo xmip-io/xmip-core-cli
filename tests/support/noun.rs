@@ -13,11 +13,11 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use file::temporary::Folder;
 use operate::surface::OperatorSurface;
 use operate::surface::snapshot::SnapshotSurface;
+use xcore::wake::Revision;
 use xmip_core_cli::command::noun;
 use xmip_core_cli::invocation::Invocation;
 use xmip_core_cli::run::Writers;
@@ -90,7 +90,7 @@ pub(crate) fn run(
     let who = operate::surface::acted::who(invocation.who.as_deref(), user::name());
     let (mut output, mut error) = (Vec::new(), Vec::new());
     let mut input = input.as_bytes();
-    let stop = AtomicBool::new(false);
+    let stop = Arc::new(Revision::new());
     let exit = noun::answer(
         surface,
         invocation,

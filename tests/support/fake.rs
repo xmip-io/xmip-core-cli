@@ -7,8 +7,8 @@
 // `expect` would go unfulfilled in a crate that uses every part.
 #![allow(dead_code, reason = "each test file uses its own part of the fake")]
 
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use action::ActionId;
 use observe::{Count, Counted, DeadMessage, EventSubscription, Health, HealthRecord};
@@ -17,8 +17,9 @@ use operate::surface::acted::{ActOutcome, Acted, ScopeAction, ScopeOperation};
 use operate::surface::failed_message_list::FailedMessageList;
 use operate::surface::run_header::RunHeader;
 use operate::surface::scope_tree;
-use operate::surface::{Asked, OperatorSurface, SurfaceChange};
+use operate::surface::{Asked, OperatorSurface, SurfaceChange, stopped};
 use xcore::lock::Locked;
+use xcore::wake::Revision;
 use xmip_core_cli::invocation::Invocation;
 use xmip_core_cli::run::{self, Writers};
 use xmip_core_cli::surface_open::Surface;
@@ -142,9 +143,9 @@ impl OperatorSurface for FakeSurface {
         self.started.clone()
     }
 
-    fn watch(&self, stop: &AtomicBool, each: &mut dyn FnMut(&SurfaceChange)) {
+    fn watch(&self, stop: &Arc<Revision>, each: &mut dyn FnMut(&SurfaceChange)) {
         let mut revision = 0;
-        while !stop.load(Ordering::Acquire) {
+        while !stopped(stop) {
             each(&SurfaceChange {
                 revision,
                 source: SOURCE.to_string(),
@@ -222,7 +223,7 @@ pub(crate) fn answered(line: &[&str], surface: impl Fn() -> Surface) -> Answered
         }
     };
     let (mut output, mut error, mut input) = (Vec::new(), Vec::new(), std::io::empty());
-    let stop = AtomicBool::new(false);
+    let stop = Arc::new(Revision::new());
     let open = |_: &Invocation| Ok(surface());
     let exit = run::answer(
         &invocation,

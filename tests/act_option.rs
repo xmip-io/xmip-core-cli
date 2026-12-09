@@ -12,7 +12,7 @@ mod fake;
 #[path = "support/noun.rs"]
 mod noun_support;
 
-use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
 use action::{IDENTITY, IdentityObject, SETTING, SettingObject};
 use configure::fixture::test_cluster;
@@ -22,6 +22,7 @@ use observe::{
 use operate::surface::Asked;
 use operate::surface::acted::ActOutcome;
 use operate::surface::failed_message_list::{FailedMessageList, FailedPort};
+use xcore::wake::Revision;
 use xmip_core_cli::command::noun::acting::{self, Selected};
 use xmip_core_cli::run::Writers;
 
@@ -291,7 +292,7 @@ fn acted(
     yes: bool,
 ) -> (i32, String) {
     let (mut output, mut error) = (Vec::new(), Vec::new());
-    let stop = AtomicBool::new(false);
+    let stop = Arc::new(Revision::new());
     let exit = acting::over(
         surface,
         action,

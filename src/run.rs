@@ -6,11 +6,12 @@
 
 use std::fmt;
 use std::io::{Read, Write};
-use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
 use operate::surface::OperatorSurface;
 use operate::surface::acted::{self, ScopeAction};
 use operate::surface::scope_selection::ScopeSelection;
+use xcore::wake::Revision;
 
 use crate::command::{self, Command};
 use crate::invocation::Invocation;
@@ -19,12 +20,12 @@ use crate::system::user;
 use crate::usage;
 
 /// What a command answers with: where it writes, what it reads a secret's
-/// value from, and the flag that ends a follow.
+/// value from, and the stop that ends a follow.
 pub struct Writers<'a> {
     pub output: &'a mut dyn Write,
     pub error: &'a mut dyn Write,
     pub input: &'a mut dyn Read,
-    pub stop: &'a AtomicBool,
+    pub stop: &'a Arc<Revision>,
 }
 
 impl fmt::Debug for Writers<'_> {

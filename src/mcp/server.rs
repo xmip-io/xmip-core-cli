@@ -7,12 +7,13 @@
 
 use std::fmt;
 use std::io::{BufRead, Write};
-use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
 use net::rpc::{self, Incoming, code};
 use operate::surface::scope_tree::ROOT;
 use serde_json::Value;
 use xaudit::program_audit::ProgramAudit;
+use xcore::wake::Revision;
 
 use crate::command::Command;
 use crate::command_audit;
@@ -171,7 +172,7 @@ impl<'a> McpServer<'a> {
         };
 
         let (mut output, mut error, mut input) = (Vec::new(), Vec::new(), std::io::empty());
-        let stop = AtomicBool::new(false);
+        let stop = Arc::new(Revision::new());
         command_audit::begun(self.audit, &invocation);
         let exit = run::answer(
             &invocation,

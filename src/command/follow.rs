@@ -5,19 +5,20 @@
 //! until Ctrl+C, which is the normal end of a follow (ADR-0014 clause 10).
 
 use std::io::Write;
-use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
 use operate::surface::OperatorSurface;
 use operate::surface::scope_selection::ScopeSelection;
+use xcore::wake::Revision;
 
 /// Follow `chosen` on `surface`, each answer `document`'s, until `stop`
-/// is set: exit 0.
+/// is raised: exit 0.
 pub fn run(
     surface: &dyn OperatorSurface,
     chosen: &ScopeSelection,
     document: &dyn Fn(&dyn OperatorSurface, &ScopeSelection) -> String,
     output: &mut dyn Write,
-    stop: &AtomicBool,
+    stop: &Arc<Revision>,
 ) -> i32 {
     let mut last: Option<String> = None;
 
