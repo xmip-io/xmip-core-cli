@@ -131,11 +131,12 @@ pub fn take_act(option: &str, act: &mut Option<String>) -> Option<Result<(), Str
 pub fn foreign(command: Command, audit_options: &[String]) -> Option<String> {
     let takes = |option: &str| match command {
         Command::Message => MESSAGE_SHARED.contains(&option),
-        Command::Secret | Command::Instances => SECRET_SHARED.contains(&option),
+        Command::Secret => SECRET_SHARED.contains(&option),
         Command::Database => DATABASE_SHARED.contains(&option),
-        Command::EventSubscriptions | Command::Subscriptions | Command::DeadMessages => {
-            SHARED.contains(&option)
-        }
+        Command::EventSubscriptions
+        | Command::Subscriptions
+        | Command::DeadMessages
+        | Command::Instances => SHARED.contains(&option),
         Command::Audit => true,
         _ => false,
     };

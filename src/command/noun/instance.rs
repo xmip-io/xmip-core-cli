@@ -5,13 +5,23 @@
 //! or completed, its own values and turns — and the Messages that failed
 //! in its queue, each by the Journey `xmip message <journey> --retry` or
 //! `--dismiss` names; with `--instance`, one opened with its history of
-//! Messages. An Instance takes no act of its own.
+//! Messages, and beside its heading what each part of it is. Each Instance
+//! is headed by its kind, its Work Process's name, then its identifier, as
+//! every surface heads it (`operate::surface::instance_heading`; ADR-0066,
+//! amendment 2026-12-08). Every Instance chosen is one table, newest started
+//! first, `--sort` by name, state, started or duration and `--order` as
+//! asked, the identifier breaking a tie (`operate::surface::instance_query`;
+//! the owner, 2026-12-08: *The instances, sorted by id does not help*); each
+//! Work Process's queue beneath it. An Instance takes no act of its own.
 
 use observe::{WorkProcessInstance, WorkProcessInstances};
 use operate::surface::OperatorSurface;
-use operate::surface::instance_query::InstanceQuery;
+use operate::surface::english;
+use operate::surface::instance_heading::InstanceHeading;
+use operate::surface::instance_query::{InstanceQuery, duration_nanos};
+use operate::surface::scope_tree;
 
-use crate::command::noun::count;
+use crate::command::noun::{self, count};
 use crate::invocation::NounAsk;
 use crate::json::Json;
 use crate::run::Writers;
@@ -19,9 +29,12 @@ use crate::text_table;
 use crate::time;
 
 /// The columns a person reads of an Instance.
-const HEADINGS: [&str; 7] = [
+const HEADINGS: [&str; 10] = [
     "instance",
+    "node",
     "state",
+    "started",
+    "duration",
     "waits for",
     "until",
     "correlation",
@@ -30,14 +43,16 @@ const HEADINGS: [&str; 7] = [
 ];
 
 /// The query the line states: where, the Work Process its argument names,
-/// and the Instance `--instance` names (`operate::surface::instance_query`,
-/// the one every surface asks).
+/// the Instance `--instance` names, and the order (`operate::surface::
+/// instance_query`, the one every surface asks).
 #[must_use]
 pub fn query(asked: &NounAsk) -> InstanceQuery {
     InstanceQuery {
         location: asked.location.clone(),
         work_process: asked.pattern.clone(),
         instance: asked.selectors.instance.clone(),
+        sort: asked.sort.clone(),
+        order: asked.order.clone(),
     }
 }
 
@@ -48,13 +63,19 @@ pub fn over(
     json: bool,
     to: &mut Writers<'_>,
 ) -> i32 {
-    let chosen = query(asked).apply(&surface.work_process_instances());
+    let lists = surface.work_process_instances();
+    let (asking, now) = (query(asked), observe::now_unix_nanos());
+    let ordered = match asking.ordered(&lists, now) {
+        Ok(ordered) => ordered,
+        Err(refused) => return noun::refused(&refused, json, to.error),
+    };
+    let chosen = asking.apply(&lists, now).unwrap_or_default();
     let source = surface.source();
     if let Some(id) = asked.selectors.instance.as_deref() {
-        return opened(&chosen, id, json, to);
+        return opened(&chosen, id, (json, now), to);
     }
     if json {
-        crate::say(to.output, &document(&source, &chosen));
+        crate::say(to.output, &document(&source, &chosen, now));
         return 0;
     }
     if chosen.is_empty() {
@@ -64,14 +85,23 @@ pub fn over(
         );
         return 0;
     }
+    if !ordered.is_empty() {
+        let mut rows = vec![HEADINGS.map(String::from).to_vec()];
+        rows.extend(ordered.iter().map(|&(list, one)| {
+            let list = &lists[list];
+            row(list, &list.instances[one], now)
+        }));
+        text_table::write(to.output, "", &rows);
+    }
     for list in &chosen {
-        listed(list, to);
+        queued(list, to);
     }
     0
 }
 
-/// One Work Process's Instances, and the Messages that failed in its queue.
-fn listed(list: &WorkProcessInstances, to: &mut Writers<'_>) {
+/// One Work Process's count of Instances, and the Messages that failed in
+/// its queue.
+fn queued(list: &WorkProcessInstances, to: &mut Writers<'_>) {
     crate::say(
         to.output,
         &format!(
@@ -82,11 +112,6 @@ fn listed(list: &WorkProcessInstances, to: &mut Writers<'_>) {
             list.failed_count
         ),
     );
-    if !list.instances.is_empty() {
-        let mut rows = vec![HEADINGS.map(String::from).to_vec()];
-        rows.extend(list.instances.iter().map(row));
-        text_table::write(to.output, "  ", &rows);
-    }
     for failed in &list.failed {
         crate::say(
             to.output,
@@ -107,10 +132,13 @@ fn listed(list: &WorkProcessInstances, to: &mut Writers<'_>) {
     }
 }
 
-fn row(one: &WorkProcessInstance) -> Vec<String> {
+fn row(list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) -> Vec<String> {
     vec![
-        one.instance.clone(),
+        InstanceHeading::work_process(list, one).shown,
+        scope_tree::node(&list.node).to_string(),
         one.state.clone(),
+        time::to_the_second(one.started_unix_nanos),
+        english::lasted(duration_nanos(one, now)),
         one.waits_for.clone(),
         one.until_unix_nanos
             .map_or_else(String::new, time::round_trip),
@@ -130,7 +158,12 @@ fn pairs(pairs: &[[String; 2]]) -> String {
 }
 
 /// The Instance `id` among `chosen`, opened, or refused where none is.
-fn opened(chosen: &[WorkProcessInstances], id: &str, json: bool, to: &mut Writers<'_>) -> i32 {
+fn opened(
+    chosen: &[WorkProcessInstances],
+    id: &str,
+    (json, now): (bool, i64),
+    to: &mut Writers<'_>,
+) -> i32 {
     let found = chosen.iter().find_map(|list| {
         list.instances
             .iter()
@@ -148,17 +181,26 @@ fn opened(chosen: &[WorkProcessInstances], id: &str, json: bool, to: &mut Writer
         let text = Json::document(|json| {
             json.string("node", &list.node);
             json.string("work_process", &list.work_process);
-            json.object("instance", |json| instance(json, one));
+            json.object("instance", |json| instance(json, list, one, now));
         });
         crate::say(to.output, &text);
         return 0;
     }
     let say = |to: &mut Writers<'_>, line: String| crate::say(to.output, &line);
+    // A text surface has no tooltip: what each part of the heading is,
+    // beside it.
+    let heading = InstanceHeading::work_process(list, one);
+    say(
+        to,
+        format!("{} on {}: {}", heading.shown, list.node, one.state),
+    );
+    say(to, format!("  ({})", heading.title));
     say(
         to,
         format!(
-            "Instance {} of {} on {}: {}",
-            one.instance, list.work_process, list.node, one.state
+            "  started {}, ran {}",
+            time::round_trip(one.started_unix_nanos),
+            english::lasted(duration_nanos(one, now))
         ),
     );
     if !one.waits_for.is_empty() {
@@ -208,9 +250,9 @@ fn or_none(text: &str) -> &str {
 }
 
 /// The lists as one document, in the shape `xmip_operate.h` section 29
-/// writes them.
+/// writes them, how long each ran counted to `now` where it still runs.
 #[must_use]
-pub fn document(source: &str, chosen: &[WorkProcessInstances]) -> String {
+pub fn document(source: &str, chosen: &[WorkProcessInstances], now: i64) -> String {
     Json::document(|json| {
         json.string("source", source);
         json.number("matched", count(chosen.len()));
@@ -231,7 +273,7 @@ pub fn document(source: &str, chosen: &[WorkProcessInstances]) -> String {
                     });
                     json.array("instances", |json| {
                         for one in &list.instances {
-                            json.object_value(|json| instance(json, one));
+                            json.object_value(|json| instance(json, list, one, now));
                         }
                     });
                 });
@@ -240,9 +282,13 @@ pub fn document(source: &str, chosen: &[WorkProcessInstances]) -> String {
     })
 }
 
-/// One Instance's members.
-fn instance(json: &mut Json, one: &WorkProcessInstance) {
+/// One Instance's members, `one` of `list`.
+fn instance(json: &mut Json, list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) {
+    let heading = InstanceHeading::work_process(list, one);
+    let ran = duration_nanos(one, now);
     json.string("instance", &one.instance);
+    json.string("heading", &heading.shown);
+    json.string("heading_title", &heading.title);
     json.string("state", &one.state);
     json.string("waits_for", &one.waits_for);
     match one.until_unix_nanos {
@@ -266,6 +312,13 @@ fn instance(json: &mut Json, one: &WorkProcessInstance) {
     });
     json.number("earlier", one.earlier);
     json.number("turns", one.turns);
+    json.moment("started", &time::document(one.started_unix_nanos));
+    match one.stopped_unix_nanos {
+        Some(stopped) => json.moment("stopped", &time::document(stopped)),
+        None => json.null("stopped"),
+    }
+    json.number("duration_nanos", ran);
+    json.string("duration", &english::lasted(ran));
 }
 
 fn pairs_of(json: &mut Json, name: &str, pairs: &[[String; 2]]) {

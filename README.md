@@ -66,7 +66,8 @@ xmip instances [work-process]
                           the Instances of each Work Process, running, waiting,
                           failed or done, with their values, and the Messages that
                           failed in its queue; with --instance <id>, one with its
-                          history
+                          history; newest started first, or as --sort and
+                          --order ask
 xmip secret [name]        the secrets a node keeps, never a value; with --set,
                           set one through the node
 xmip report [name]        every Report, quick or taking longer; with
@@ -482,25 +483,37 @@ or not*), the one its argument names where it names one:
 
 ```text
 xmip instances [work-process] --location <scope> --instance <id> --json
+xmip instances --sort <name|state|started|duration> --order <ascending|descending>
 ```
 
-Each Work Process says on which node it runs, how many Instances the list
-holds and how many Messages that failed wait in its queue; each Instance its
-identifier — the Journey of the Message that started it — and whether it is
-running, waiting, failed, dismissed or completed, what it waits for —
-`message`, `time` or both — until its earliest deadline, each Correlation it
-holds a key in with the key, its own values and its turns. Each Message that
-failed in the queue is listed with its Journey, its place and why, and the
-line that retries it, `xmip message <journey> --retry --location <node>`:
-an Instance takes no act of its own (exit 2), and a Message that failed it is
-retried or dismissed as every failed Message is, by the node that runs the
-Work Process. `--instance` opens one: its state, its code and why where it
+One table lists them, newest started first; `--sort` orders it by
+`name` (kind, Definition), `state`, `started` or `duration` instead, a time
+or a duration greatest first and a word ascending unless `--order` says,
+the identifier only breaking a tie (ADR-0066, amendment 2026-12-08; the
+owner: *The instances, sorted by id does not help*); a column it does not
+take is refused (exit 2). Beneath it, each Work Process says on which node
+it runs, how many Instances the list holds and how many Messages that
+failed wait in its queue. Each Instance shows its node, when it started and
+how long it ran — to its stop, or to now — and its
+heading — its kind, its Work Process's name, then its identifier, the
+Journey of the Message that started it: `Work Process Order in parts ·
+0198…`, as every surface heads it (`operate::surface::instance_heading`;
+ADR-0066, amendment 2026-12-08) — and whether it is running, waiting,
+failed, dismissed or completed, what it waits for — `message`, `time` or
+both — until its earliest deadline, each Correlation it holds a key in with
+the key, its own values and its turns. Each Message that failed in the queue
+is listed with its Journey, its place and why, and the line that retries it,
+`xmip message <journey> --retry --location <node>`: an Instance takes no act
+of its own (exit 2), and a Message that failed it is retried or dismissed as
+every failed Message is, by the node that runs the Work Process.
+`--instance` opens one: its heading and, in parentheses, what each part of
+it is, as a GUI's tooltip says it; its state, its code and why where it
 failed, its keys, values and turns, and its history of Messages — when, what
 (started, arrived, due, made, published, failed, retried or dismissed), the
 Message and the Journey — the newest sixty-four, the earlier counted. A node
 publishes the newest twenty of each Work Process it runs; which are listed is
 `operate::surface::instance_query`'s, the one the web's Instances view and
-`Get-XmipInstance` ask. `--json` writes `xmip_operate.h` section 29's shape,
+`Get-XmipInstance` ask. `--json` writes `xmip_operate.h` section 29's shape, in the order listed,
 each pair as `name` and `value`.
 
 ## A Message that failed
