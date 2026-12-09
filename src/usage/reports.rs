@@ -17,12 +17,12 @@ that presents what a Quest probes is opened with:
                             CLOUD Act, e-Evidence, Data Act and
                             AI Act, or one a module adds; quote a
                             name that holds a space; the Firewall
-                            Report takes none
+                            and Proxy Reports take none
   --row <name>              one row of its second level in full: a
                             requirement, what is behind it and the
                             actions that close it; a Report whose rows
-                            are already in full, the Firewall Report's
-                            crossings, opens none
+                            are already in full, the Firewall and
+                            Proxy Reports' crossings, opens none
   --publication <path>      a publication, a node's own or its
                             cluster's gathered one: the Firewall
                             Report counts each crossing's attempts
@@ -36,12 +36,20 @@ cluster's file names beside it opens it, closes it or does not
 declare it, and, from the publication given, how often Xmip attempted
 it, how often it was refused and when last. Refused attempts come
 first, then attempts no opening names, then openings never used;
-without a publication nothing is counted.
+without a publication nothing is counted. The Proxy Report shows the
+same crossings, each reached or accepted within the proxy settings:
+the infrastructure's, which a file the cluster's file names beside it
+stands in for, and each node's own [proxy]. A crossing is reached
+through a proxy, blocked by it, bypassing it, not through its proxy
+or reached directly; accepted through a trusted proxy, from an
+untrusted one or directly; and each one through a proxy is probed
+through it, an inspecting proxy's certificate flagged as another's.
 
   xmip report
   xmip report Regulation --configuration cluster.xmip --node <node> --parameter GDPR
   xmip report Regulation --configuration node.xmip --parameter 'CLOUD Act' --row <name>
   xmip report Firewall --configuration cluster.xmip --node <node> --publication <path>
+  xmip report Proxy --configuration cluster.xmip --node <node>
 
 A probe reads and changes nothing, so an Observer may run it. It is
 audited as quest.probe where this executable's records go, and the

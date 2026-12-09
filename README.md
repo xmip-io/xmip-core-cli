@@ -634,8 +634,8 @@ is before the file is read. It prints the tally, each state in the
 runtime's words with its count, and a row per requirement or per crossing
 under the headings of the columns its Quest names, or with `--row` one
 requirement in full, what is behind it and the actions that close it; the
-Firewall Report takes no `--parameter` and opens no `--row`, each crossing
-already in full; what a Quest does not answer is
+Firewall and Proxy Reports take no `--parameter` and open no `--row`, each
+crossing already in full; what a Quest does not answer is
 left out. The Firewall Report shows every node of the cluster's file, each
 crossing open, closed or not declared by the firewall named beside it, and
 counts how often Xmip attempted each, how often it was refused and when last
@@ -643,7 +643,13 @@ from the publication `--publication` names — a node's own or its cluster's
 gathered one, read and handed to the runtime as its text, a file that cannot
 be read FAILED, exit 1 — refused attempts first, then attempts no opening
 names, then openings never used; without one nothing is counted, and every
-other Report ignores it. Where the audit cannot be read, every Report is
+other Report ignores it. The Proxy Report, `xmip report Proxy --configuration
+cluster.xmip --node <node>`, shows the same crossings, each reached or
+accepted within the proxy settings — the file the cluster's file names in
+`[environment] proxy`, standing in for the infrastructure's, and each node's
+own `[proxy]` — and each one through a proxy probed through it, an
+inspecting proxy's certificate flagged (ADR-0078). Where the audit cannot
+be read, every Report is
 listed all the same, each Quest's entry says its last probe could not be
 read, and the runtime's sentence follows the list. `--node` is
 `certificate`'s option too, read here as the node a cluster's file is sliced
