@@ -234,11 +234,7 @@ fn every_choice_is_in_the_help_and_probed_by_its_name_and_a_record_said_by_its_k
             };
             let (_, said, _) = audit.run(&one, true);
             let found: Value = serde_json::from_str(&said).expect("one document");
-            for behind in found["requirement"]["behind"]
-                .as_array()
-                .into_iter()
-                .flatten()
-            {
+            for behind in found["full"]["behind"].as_array().into_iter().flatten() {
                 if behind["kind"] == "record" {
                     let (exit, said, _) = audit.run(&one, false);
                     assert_eq!(exit, 0);
@@ -286,12 +282,16 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
             let words: Vec<&str> = line.split_whitespace().collect();
             line.starts_with("  state ")
                 && words.get(1) == Some(&text(&probed, "row"))
-                && words.last() == Some(&"citation")
+                && words.last() == Some(&text(&probed, "detail"))
         }),
         "{said}"
     );
     assert!(said.contains(&row), "{said}");
-    assert!(said.contains("nothing changed"), "{said}");
+    assert!(
+        said.contains(&format!(", {} in ", text(&probed, "done")))
+            && said.contains("nothing changed"),
+        "{said}"
+    );
 
     let (exit, said, _) = audit.run(
         &ReportAsk {
