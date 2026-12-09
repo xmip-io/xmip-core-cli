@@ -234,8 +234,8 @@ fn records() -> Vec<Tool> {
                 "Every Report, each quick (it presents data that already exists) or taking \
                  longer (it presents what a Quest probes first); name shows one. With \
                  configuration, a node's configuration or a cluster.xmip with node, a Report \
-                 that presents what a Quest probes is opened: its Quest probes the \
-                 configuration and changes nothing.",
+                 opened here is opened: it reads the configuration, or its Quest probes it, \
+                 and changes nothing.",
             ),
             (Some("name"), false),
             with(&report_arguments::OPTIONS, &["--node"]),
