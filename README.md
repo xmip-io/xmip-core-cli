@@ -333,7 +333,7 @@ mood means, `observe::Health::meaning`, the words a screen gives as a
 mood's tooltip, so a client reading a mood's word alone has them; the JSON
 it answers is unchanged.
 
-**Its resources are the scopes.** Every scope is an Xmip URI (ADR-0027
+**Its resources are the scopes.** Every scope is a Xmip URI (ADR-0027
 clause 3): `resources/list` gives every scope the surface publishes, the
 templates are the tree — `xmip:///{cluster}`, `xmip:///{cluster}/node/{node}`
 and the path beneath a node — and `resources/read` drills as an operator
@@ -409,7 +409,7 @@ each object is declined in words. `--who` names who acts, as for `pause`.
 
 `xmip subscriptions` lists the Subscriptions the cluster's nodes route by
 (ADR-0013, amendment 2026-09-30; ADR-0052). A Subscription picks a published
-Message up and opens a Journey; it is drawn in an Xmip Application and bound
+Message up and opens a Journey; it is drawn in a Xmip Application and bound
 in a node's TOML. Each one's name, the cluster, the node, its filter, where
 it leads, its state, what it picked up, what it holds and since. One command
 for the noun, and its actions on what it selects:

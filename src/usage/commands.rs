@@ -109,7 +109,7 @@ stdin and stdout, one message a line, and nothing else on stdout. Its
 tools are the read commands — abi, status, health, measure, list,
 show, validate, audit, subscriptions, event-subscriptions,
 dead-messages, message, instances and report, each with its options as
-arguments — and never an act. Its resources are the scopes, each an
+arguments — and never an act. Its resources are the scopes, each a
 Xmip URI, read as an operator drills: the scope's row, then the rows
 beneath it.
 --remote, --local and --snapshot on its line choose the surface

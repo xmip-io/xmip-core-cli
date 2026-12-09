@@ -100,7 +100,7 @@ fn a_line_that_cannot_be_obeyed_is_said_so() {
             "'pause' is no action of a Message",
         ),
         ("dead-messages --act", "--act needs an action"),
-        ("dead-messages --replay", "'--replay' is not an xmip option"),
+        ("dead-messages --replay", "'--replay' is not a xmip option"),
         ("dead-messages --message", "--message needs"),
         (
             "subscriptions --act replay",

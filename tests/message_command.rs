@@ -90,7 +90,7 @@ fn a_line_that_cannot_be_obeyed_is_said_so() {
             "message j-1",
             "'message <journey>' needs --act: resume or dismiss",
         ),
-        ("message j-1 --retry", "'--retry' is not an xmip option"),
+        ("message j-1 --retry", "'--retry' is not a xmip option"),
         (
             "message j-1 --act retry",
             "'retry' is no action of a Journey; its actions are Resume, Dismiss",
