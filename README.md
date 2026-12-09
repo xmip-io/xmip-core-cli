@@ -70,7 +70,8 @@ xmip instances [work-process]
 xmip secret [name]        the secrets a node keeps, never a value; with --set,
                           set one through the node
 xmip report [name]        every Report, quick or taking longer; with
-                          --configuration, its Quest probes a configuration
+                          --configuration, its Quest probes a configuration;
+                          with --publication, what it counts attempts from
 xmip mcp                  a Model Context Protocol server on stdin and stdout:
                           the read commands as its tools, the scopes as its
                           resources
@@ -599,7 +600,7 @@ or *Probing report*, it presents what a Quest probes first.
 ```text
 xmip report [name] --json
 xmip report <name> --configuration <path> [--node <node>]
-  [--parameter <choice>] [--row <name>] --json
+  [--parameter <choice>] [--row <name>] [--publication <path>] --json
 ```
 
 The list says both kinds in the runtime's words, then a row per Report: its
@@ -622,12 +623,20 @@ under the headings of the columns its Quest names, or with `--row` one
 requirement in full, what is behind it and the actions that close it; the
 Firewall Report takes no `--parameter` and opens no `--row`, each crossing
 already in full; what a Quest does not answer is
-left out. Where the audit cannot be read, every Report is listed all the
-same, each Quest's entry says its last probe could not be read, and the
-runtime's sentence follows the list. `--node` is `certificate`'s option too, read here as the node
-a cluster's file is sliced for; `--configuration`, `--parameter` and
-`--row` are this command's alone. `--json` is the runtime's document
-whole: the list, one entry, or the probe.
+left out. The Firewall Report shows every node of the cluster's file, each
+crossing open, closed or not declared by the firewall named beside it, and
+counts how often Xmip attempted each, how often it was refused and when last
+from the publication `--publication` names — a node's own or its cluster's
+gathered one, read and handed to the runtime as its text, a file that cannot
+be read FAILED, exit 1 — refused attempts first, then attempts no opening
+names, then openings never used; without one nothing is counted, and every
+other Report ignores it. Where the audit cannot be read, every Report is
+listed all the same, each Quest's entry says its last probe could not be
+read, and the runtime's sentence follows the list. `--node` is
+`certificate`'s option too, read here as the node a cluster's file is sliced
+for; `--configuration`, `--parameter`, `--row` and `--publication` are this
+command's alone. `--json` is the runtime's document whole: the list, one
+entry, or the probe.
 
 The list, each entry's kind, what a probe finds and every refusal are the
 runtime's (`xmip_operate.h` section 25, `runtime::report`, the same

@@ -6,7 +6,11 @@
 //! The list, each entry's kind, what a probe finds and every refusal are
 //! the runtime's (`runtime::report`), each probe audited by it as
 //! `quest.probe` under program `xmip`, where this executable's records go,
-//! and read back from there. `--json` is the runtime's document whole.
+//! and read back from there. A probe is given the publication
+//! `--publication` names, as its text, which the Firewall Report counts each
+//! crossing's attempts from. `--json` is the runtime's document whole.
+
+mod requirement;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -89,7 +93,12 @@ pub fn answer(
                 arguments[name] = json!(value);
             }
         }
-        ask("open", &arguments).map(|text| (text, Opened::Probed))
+        published(asked.publication.as_deref()).and_then(|published| {
+            if let Some(text) = published {
+                arguments["publication"] = json!(text);
+            }
+            ask("open", &arguments).map(|text| (text, Opened::Probed))
+        })
     } else {
         let mut arguments = json!({ "directory": directory });
         if !asked.name.is_empty() {
@@ -138,6 +147,15 @@ enum Opened {
     Listed,
     Shown,
     Probed,
+}
+
+// The publication at `path`, as its text; none where no path is given.
+fn published(path: Option<&str>) -> Result<Option<String>, String> {
+    path.map(|path| {
+        std::fs::read_to_string(path)
+            .map_err(|why| format!("FAILED: the publication {path} could not be read: {why}"))
+    })
+    .transpose()
 }
 
 // The runtime's answer to `act`, its records audited under the program the
@@ -271,20 +289,7 @@ fn probed(answer: &Value, output: &mut dyn Write) {
     );
 
     if let Some(one) = answer.get("requirement").filter(|one| one.is_object()) {
-        say(
-            output,
-            &format!(
-                "{} ({}): {}",
-                text(one, "name"),
-                text(one, "citation"),
-                text(one, "state")
-            ),
-        );
-        say(output, &format!("  {}", text(one, "says")));
-        let behind: Vec<String> = list(one, "behind").iter().map(behind_said).collect();
-        let actions: Vec<String> = list(one, "actions").iter().map(action_said).collect();
-        said(output, "behind it", &behind);
-        said(output, "actions", &actions);
+        requirement::write(one, output);
         return;
     }
 
@@ -321,45 +326,6 @@ fn probed(answer: &Value, output: &mut dyn Write) {
                 .collect()
         }));
         text_table::write(output, "  ", &table);
-    }
-}
-
-// What stands behind a requirement: its kind, then each other field's
-// value.
-fn behind_said(behind: &Value) -> String {
-    let fields: Vec<String> = behind
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter(|(name, _)| name.as_str() != "kind")
-        .map(|(_, value)| {
-            value
-                .as_str()
-                .map_or_else(|| value.to_string(), str::to_string)
-        })
-        .collect();
-    format!("{}: {}", text(behind, "kind"), fields.join(" "))
-}
-
-// An action that closes a requirement, with its setting where it names one.
-fn action_said(action: &Value) -> String {
-    match action["setting"].as_str() {
-        Some(setting) => format!(
-            "{} {setting}: {}",
-            text(action, "kind"),
-            text(action, "says")
-        ),
-        None => format!("{}: {}", text(action, "kind"), text(action, "says")),
-    }
-}
-
-fn said(output: &mut dyn Write, heading: &str, said: &[String]) {
-    if said.is_empty() {
-        return;
-    }
-    say(output, &format!("  {heading}:"));
-    for each in said {
-        say(output, &format!("    {each}"));
     }
 }
 

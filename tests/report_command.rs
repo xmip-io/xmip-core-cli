@@ -1,7 +1,7 @@
 //! `xmip report` (ADR-0072, amendment 2026-11-10): the line read — the
-//! Report's name, `--configuration`, `--parameter` and `--row` its own,
-//! `--node` shared with `certificate` — and every Report listed, one shown
-//! and one probed through the runtime. Which Reports there are and what a
+//! Report's name, `--configuration`, `--parameter`, `--row` and
+//! `--publication` its own, `--node` shared with `certificate` — and every
+//! Report listed, one shown and one probed through the runtime. Which Reports there are and what a
 //! probe finds are `xmip-core-report`'s and tested there; an entry is found
 //! here by what it holds, never by its name.
 
@@ -110,6 +110,8 @@ fn the_line_names_the_report_and_what_its_quest_probes() {
         "p",
         "--row",
         "r",
+        "--publication",
+        "published.xmip",
         "--json",
     ]);
     assert_eq!(
@@ -120,6 +122,7 @@ fn the_line_names_the_report_and_what_its_quest_probes() {
             parameter: Some("p".into()),
             row: Some("r".into()),
             node: Some(node),
+            publication: Some("published.xmip".into()),
         })
     );
     assert_eq!(probing.certificate, None);
@@ -133,9 +136,15 @@ fn a_line_that_cannot_be_obeyed_is_refused_in_words() {
     assert!(refused(&["report", "--configuration", "c"]).contains("needs the Report to open"));
     assert!(refused(&["report", "Q", "--parameter", "GDPR"]).contains("--configuration <path>"));
     assert!(refused(&["report", "Q", "--node", &node]).contains("--configuration <path>"));
+    assert!(refused(&["report", "Q", "--publication", "p"]).contains("--configuration <path>"));
+    assert!(refused(&["report", "Q", "--publication"]).contains("the path of a publication"));
     assert_eq!(
         refused(&["health", "x", "--row", "r"]),
         "--row only applies to 'report'."
+    );
+    assert_eq!(
+        refused(&["health", "x", "--publication", "p"]),
+        "--publication only applies to 'report'."
     );
     assert_eq!(
         refused(&[
@@ -231,6 +240,7 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
             .map(str::to_string),
         row: None,
         node: Some(cluster.with_role("storage").name.clone()),
+        publication: None,
     };
 
     let (exit, said, error) = audit.run(&asked, true);
@@ -306,12 +316,46 @@ fn a_quest_taking_no_parameter_shows_its_rows_by_its_columns_and_opens_none() {
     let (exit, _, complaint) = audit.run(
         &ReportAsk {
             row: Some("the first".to_string()),
-            ..asked
+            ..asked.clone()
         },
         false,
     );
     assert_eq!(exit, 1);
     assert!(complaint.starts_with("REFUSED:"), "{complaint}");
+
+    // Given a publication, by its path, it counts from it: its columns as
+    // before, every row in the tally; one that cannot be read fails.
+    let published = audit.0.join("published.xmip");
+    let snapshot = observe::Snapshot::new();
+    let text = observe::Publication::whole("a test", &cluster.scope(), &snapshot).to_toml();
+    std::fs::write(&published, text).expect("published");
+    let counting = ReportAsk {
+        publication: Some(published.display().to_string()),
+        ..asked.clone()
+    };
+    let (exit, said, error) = audit.run(&counting, true);
+    assert_eq!(exit, 0, "{error}");
+    let counted: Value = serde_json::from_str(&said).expect("one document");
+    let tallied: u64 = counted["tally"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|count| count["count"].as_u64())
+        .sum();
+    let rows = counted["rows"].as_array().map_or(0, Vec::len);
+    assert_eq!(counted["columns"], probed["columns"]);
+    assert_eq!(u64::try_from(rows).ok(), Some(tallied));
+
+    let missing = ReportAsk {
+        publication: Some(audit.0.join("none.xmip").display().to_string()),
+        ..asked
+    };
+    let (exit, _, complaint) = audit.run(&missing, false);
+    assert_eq!(exit, 1);
+    assert!(
+        complaint.starts_with("FAILED: the publication"),
+        "{complaint}"
+    );
 }
 
 #[test]

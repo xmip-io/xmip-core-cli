@@ -233,7 +233,8 @@ fn records() -> Vec<Tool> {
                  longer (it presents what a Quest probes first); name shows one. With \
                  configuration, a node's configuration or a cluster.xmip with node, a Report \
                  that presents what a Quest probes is opened: its Quest probes the \
-                 configuration and changes nothing.",
+                 configuration and changes nothing. With publication, the path of a \
+                 publication, the Firewall Report counts each crossing's attempts from it.",
             ),
             (Some("name"), false),
             with(&report_arguments::OPTIONS, &["--node"]),

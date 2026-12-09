@@ -1,10 +1,10 @@
 //! What `report` asks (ADR-0072, amendment 2026-11-10): every Report, one
 //! by its name, or one opened, its Quest probing `--configuration`, sliced
 //! for `--node` where it is a cluster's, at `--parameter`, one `--row` in
-//! full.
+//! full, given the publication at `--publication`.
 
 /// The options of `report` alone; `--node` is `certificate`'s too.
-pub const OPTIONS: [&str; 3] = ["--configuration", "--parameter", "--row"];
+pub const OPTIONS: [&str; 4] = ["--configuration", "--parameter", "--row", "--publication"];
 
 /// What a line asks of `report`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -14,6 +14,9 @@ pub struct ReportAsk {
     pub parameter: Option<String>,
     pub row: Option<String>,
     pub node: Option<String>,
+    /// The path of a publication, a node's own or its cluster's gathered
+    /// one: what the Firewall Report counts each crossing's attempts from.
+    pub publication: Option<String>,
 }
 
 /// Take the option at `index`: `None` where it is none of `report`'s;
@@ -33,11 +36,16 @@ pub fn take(
         .get(*index + 1)
         .filter(|value| !value.trim().is_empty())
     else {
-        return Some(Err(if option == "--configuration" {
-            "--configuration needs the path of a node's configuration or a cluster.xmip."
-                .to_string()
-        } else {
-            format!("{option} needs a value.")
+        return Some(Err(match option {
+            "--configuration" => {
+                "--configuration needs the path of a node's configuration or a cluster.xmip."
+                    .to_string()
+            }
+            "--publication" => {
+                "--publication needs the path of a publication, a node's or its cluster's."
+                    .to_string()
+            }
+            _ => format!("{option} needs a value."),
         }));
     };
     *index += 1;
@@ -47,6 +55,7 @@ pub fn take(
     match option {
         "--configuration" => taken.configuration = value,
         "--parameter" => taken.parameter = value,
+        "--publication" => taken.publication = value,
         _ => taken.row = value,
     }
 
@@ -74,11 +83,14 @@ pub fn ask(name: &str, asked: Option<&ReportAsk>, node: Option<&str>) -> Result<
         );
     }
     if ask.configuration.is_none()
-        && (ask.parameter.is_some() || ask.row.is_some() || ask.node.is_some())
+        && (ask.parameter.is_some()
+            || ask.row.is_some()
+            || ask.node.is_some()
+            || ask.publication.is_some())
     {
         return Err(
-            "--parameter, --row and --node open a Report that presents what a Quest \
-                    probes, and its Quest probes a configuration: 'report <name> \
+            "--parameter, --row, --node and --publication open a Report that presents what \
+                    a Quest probes, and its Quest probes a configuration: 'report <name> \
                     --configuration <path>'."
                 .to_string(),
         );

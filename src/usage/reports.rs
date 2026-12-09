@@ -20,17 +20,25 @@ that presents what a Quest probes is opened with:
                             actions that close it; a Report whose rows
                             are already in full, the Firewall Report's
                             crossings, opens none
+  --publication <path>      a publication, a node's own or its
+                            cluster's gathered one: the Firewall
+                            Report counts each crossing's attempts
+                            from it; every other Report ignores it
 
 Its rows are shown under the columns its Quest names. The Firewall
-Report shows each crossing a node makes, inbound and outbound: every
-TCP port and every path a file-based Location touches, its peer, and
-what trying it against the firewall the cluster's file names beside
-it found: open, reachable, refused or not tried.
+Report shows, for every node of the cluster's file, each crossing it
+makes, inbound and outbound: every TCP port and every path a
+file-based Location touches, the other side, whether the firewall the
+cluster's file names beside it opens it, closes it or does not
+declare it, and, from the publication given, how often Xmip attempted
+it, how often it was refused and when last. Refused attempts come
+first, then attempts no opening names, then openings never used;
+without a publication nothing is counted.
 
   xmip report
   xmip report Regulation --configuration cluster.xmip --node <node> --parameter GDPR
   xmip report Regulation --configuration node.xmip --parameter GDPR --row <name>
-  xmip report Firewall --configuration cluster.xmip --node <node>
+  xmip report Firewall --configuration cluster.xmip --node <node> --publication <path>
 
 A probe reads and changes nothing, so an Observer may run it. It is
 audited as quest.probe where this executable's records go, and the
