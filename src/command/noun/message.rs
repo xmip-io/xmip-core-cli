@@ -6,6 +6,8 @@
 //! plainly which of three it is: listed, not listed — whether any wait is
 //! not known — or asked and not answered.
 
+use std::borrow::Cow;
+
 use action::ActionId;
 use operate::surface::OperatorSurface;
 use operate::surface::failed_message_list::FailedMessageList;
@@ -29,12 +31,7 @@ pub fn over(
 
     if !failed.listed {
         let said = failed.unlisted_said(&scope, &surface.source());
-        let said = if json {
-            Json::document(|json| json.string("refused", &said))
-        } else {
-            said
-        };
-        crate::say(to.error, &said);
+        crate::refuse(to.error, &said, json);
         return 1;
     }
 
@@ -74,7 +71,7 @@ pub fn list(
     if failed.ports.is_empty() {
         crate::say(
             to.output,
-            &format!("No Message that failed waits at or beneath {scope}."),
+            &format_args!("No Message that failed waits at or beneath {scope}."),
         );
         return 0;
     }
@@ -82,7 +79,7 @@ pub fn list(
     for port in &failed.ports {
         crate::say(
             to.output,
-            &format!(
+            &format_args!(
                 "{} Send Port {}: {} failed in its queue",
                 port.node, port.send_port, port.count
             ),
@@ -97,14 +94,14 @@ pub fn list(
         for journey in &port.messages {
             crate::say(
                 to.output,
-                &format!(
+                &format_args!(
                     "  {}  place {}  {}",
                     journey.journey, journey.sequence, journey.reason
                 ),
             );
         }
         if let Some(next) = port.next {
-            crate::say(to.output, &format!("  more: --offset {next}"));
+            crate::say(to.output, &format_args!("  more: --offset {next}"));
         }
     }
 
@@ -113,14 +110,14 @@ pub fn list(
 
 /// The scope asked — `location`, else the surface's root — and the page
 /// `(from, most)` of the Messages that failed at or beneath it.
-fn failed_at(
+fn failed_at<'a>(
     surface: &dyn OperatorSurface,
-    location: Option<&str>,
+    location: Option<&'a str>,
     (from, most): (u64, u32),
-) -> (String, FailedMessageList) {
+) -> (Cow<'a, str>, FailedMessageList) {
     let scope = location
         .filter(|location| !location.is_empty())
-        .map_or_else(|| surface.root(), str::to_string);
+        .map_or_else(|| Cow::Owned(surface.root()), Cow::Borrowed);
     let failed = surface.failed_messages(&scope, from, most);
     (scope, failed)
 }

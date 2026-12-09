@@ -4,6 +4,8 @@
 //! `--offset` and `--limit` a failed Message's list's, `--from` and `--to`
 //! `database`'s.
 
+use crate::invocation::Refused;
+
 /// The options that take a value.
 pub const OPTIONS: [&str; 12] = [
     "--location",
@@ -50,27 +52,27 @@ impl AuditAsk {
         let offset = (self.offset > 0).then(|| self.offset.to_string());
         let limit = (self.limit > 0).then(|| self.limit.to_string());
         let said = [
-            ("pattern", self.pattern.clone()),
-            ("location", self.location.clone()),
-            ("host", self.host.clone()),
-            ("program", self.program.clone()),
-            ("record", self.record.clone()),
-            ("severity", self.severity.clone()),
-            ("action", self.action.clone()),
-            ("from", self.from.clone()),
-            ("to", self.to.clone()),
-            ("sort", self.sort.clone()),
-            ("order", self.order.clone()),
-            ("offset", offset),
-            ("limit", limit),
-            ("verify", self.verify.then(|| "yes".to_string())),
+            ("pattern", self.pattern.as_deref()),
+            ("location", self.location.as_deref()),
+            ("host", self.host.as_deref()),
+            ("program", self.program.as_deref()),
+            ("record", self.record.as_deref()),
+            ("severity", self.severity.as_deref()),
+            ("action", self.action.as_deref()),
+            ("from", self.from.as_deref()),
+            ("to", self.to.as_deref()),
+            ("sort", self.sort.as_deref()),
+            ("order", self.order.as_deref()),
+            ("offset", offset.as_deref()),
+            ("limit", limit.as_deref()),
+            ("verify", self.verify.then_some("yes")),
         ];
 
         said.into_iter()
             .filter_map(|(key, value)| {
                 value
                     .filter(|value| !value.trim().is_empty())
-                    .map(|value| (key.to_string(), value))
+                    .map(|value| (key.to_string(), value.to_string()))
             })
             .collect()
     }
@@ -86,11 +88,11 @@ impl AuditAsk {
 /// `Some`, with why the line cannot be obeyed where its value is missing or
 /// no whole number. `index` moves past a value taken.
 pub fn take(
-    args: &[String],
+    args: &[&str],
     index: &mut usize,
     ask: &mut Option<AuditAsk>,
-) -> Option<Result<(), String>> {
-    let option = args[*index].as_str();
+) -> Option<Result<(), Refused>> {
+    let option = args[*index];
 
     if option == VERIFY {
         ask.get_or_insert_with(AuditAsk::default).verify = true;
@@ -102,15 +104,15 @@ pub fn take(
 
     let word = &option[2..];
     let counted = matches!(word, "offset" | "limit");
-    let Some(value) = args
+    let Some(&value) = args
         .get(*index + 1)
         .filter(|value| !value.trim().is_empty())
     else {
-        return Some(Err(if counted {
+        return Some(Err(Refused::from(if counted {
             format!("{option} needs a whole number.")
         } else {
             format!("{option} needs a value.")
-        }));
+        })));
     };
     *index += 1;
 
@@ -118,16 +120,16 @@ pub fn take(
         match whole(value) {
             Some(number) => number,
             None => {
-                return Some(Err(format!(
+                return Some(Err(Refused::from(format!(
                     "{option} needs a whole number, not '{value}'."
-                )));
+                ))));
             }
         }
     } else {
         0
     };
     let asked = ask.get_or_insert_with(AuditAsk::default);
-    let value = Some(value.clone());
+    let value = Some(value.to_string());
 
     match word {
         "location" => asked.location = value,
@@ -163,27 +165,33 @@ pub fn whole(text: &str) -> Option<u32> {
 mod tests {
     use super::*;
 
-    fn line(words: &[&str]) -> Vec<String> {
-        words.iter().map(ToString::to_string).collect()
+    // What taking the option at `at` said: nothing where it is none of
+    // audit's, else whether it was taken, its refusal in words where not.
+    fn said(
+        args: &[&str],
+        at: &mut usize,
+        ask: &mut Option<AuditAsk>,
+    ) -> Option<Result<(), String>> {
+        take(args, at, ask).map(|taken| taken.map_err(|refused| refused.to_string()))
     }
 
     #[test]
     fn an_option_takes_its_value_and_a_count_a_whole_number() {
-        let args = line(&["--limit", "5", "--offset", "x", "--from"]);
+        let args = ["--limit", "5", "--offset", "x", "--from"];
         let mut ask = None;
         let mut at = 0;
 
-        assert_eq!(take(&args, &mut at, &mut ask), Some(Ok(())));
+        assert_eq!(said(&args, &mut at, &mut ask), Some(Ok(())));
         assert_eq!((at, ask.as_ref().map(|ask| ask.limit)), (1, Some(5)));
         at = 2;
         assert_eq!(
-            take(&args, &mut at, &mut ask),
-            Some(Err("--offset needs a whole number, not 'x'.".into()))
+            said(&args, &mut at, &mut ask),
+            Some(Err("--offset needs a whole number, not 'x'.".to_string()))
         );
         at = 4;
         assert_eq!(
-            take(&args, &mut at, &mut ask),
-            Some(Err("--from needs a value.".into()))
+            said(&args, &mut at, &mut ask),
+            Some(Err("--from needs a value.".to_string()))
         );
         assert_eq!(whole("+5"), None);
         assert_eq!(whole("2147483648"), None);

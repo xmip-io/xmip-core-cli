@@ -5,6 +5,7 @@
 //! up. `--out` is `database`'s too, and `--node` `report`'s.
 
 use crate::command::Command;
+use crate::invocation::Refused;
 
 /// Every option of `certificate`.
 pub const OPTIONS: [&str; 15] = [
@@ -64,16 +65,41 @@ impl CertificateAsk {
         .map(|(_, option)| option)
         .collect()
     }
+
+    // The options the line gave a value, each as `OPTIONS` names it.
+    fn given(&self) -> impl Iterator<Item = &'static str> {
+        let values = [
+            self.operator.is_some(),
+            self.sign.is_some(),
+            self.out.is_some(),
+            self.node.is_some(),
+            self.cluster.is_some(),
+            self.authority.is_some(),
+            self.names.is_some(),
+            self.publish.is_some(),
+            self.inspect.is_some(),
+            self.revoke.is_some(),
+            self.reason.is_some(),
+            self.export.is_some(),
+            self.format.is_some(),
+            self.backup.is_some(),
+            self.import.is_some(),
+        ];
+        OPTIONS
+            .into_iter()
+            .zip(values)
+            .filter_map(|(option, given)| given.then_some(option))
+    }
 }
 
 /// Take the option at `index`: `None` where it is none of `certificate`'s;
 /// else `Some`, with why where its value is missing.
 pub fn take(
-    args: &[String],
+    args: &[&str],
     index: &mut usize,
     ask: &mut Option<CertificateAsk>,
-) -> Option<Result<(), String>> {
-    let option = args[*index].as_str();
+) -> Option<Result<(), Refused>> {
+    let option = args[*index];
 
     if !OPTIONS.contains(&option) {
         return None;
@@ -84,20 +110,20 @@ pub fn take(
         .filter(|value| !value.trim().is_empty())
     else {
         return Some(Err(match option {
-            "--operator" => "--operator needs the person's name.".to_string(),
-            "--node" | "--cluster" => format!("{option} needs a name."),
-            "--names" => "--names needs the names, comma separated.".to_string(),
-            "--publish" => "--publish needs the address, http://host:port.".to_string(),
-            "--revoke" => "--revoke needs the certificate's serial.".to_string(),
-            "--reason" => "--reason needs a word: keyCompromise, superseded, ...".to_string(),
-            "--format" => "--format needs pem, der or crl.".to_string(),
-            _ => format!("{option} needs a path."),
+            "--operator" => Refused::from("--operator needs the person's name."),
+            "--node" | "--cluster" => Refused::from(format!("{option} needs a name.")),
+            "--names" => Refused::from("--names needs the names, comma separated."),
+            "--publish" => Refused::from("--publish needs the address, http://host:port."),
+            "--revoke" => Refused::from("--revoke needs the certificate's serial."),
+            "--reason" => Refused::from("--reason needs a word: keyCompromise, superseded, ..."),
+            "--format" => Refused::from("--format needs pem, der or crl."),
+            _ => Refused::from(format!("{option} needs a path.")),
         }));
     };
     *index += 1;
 
     let taken = ask.get_or_insert_with(CertificateAsk::default);
-    let value = Some(value.clone());
+    let value = Some((*value).to_string());
 
     match option {
         "--operator" => taken.operator = value,
@@ -124,57 +150,56 @@ pub fn take(
 /// command, that they are `certificate`'s — where `named` says whether the
 /// line names an argument; `None` where they can.
 #[must_use]
-pub fn refusal(command: Command, ask: Option<&CertificateAsk>, named: bool) -> Option<String> {
+pub fn refusal(command: Command, ask: Option<&CertificateAsk>, named: bool) -> Option<Refused> {
     if command != Command::Certificate {
-        let alone = |keep: fn(&mut CertificateAsk)| {
-            ask.is_some_and(|ask| {
-                let mut rest = ask.clone();
-                keep(&mut rest);
-                rest == CertificateAsk::default()
+        // `database` takes `--out` alone of them, and `report` `--node`.
+        let allowed = ask.is_none_or(|ask| {
+            ask.given().all(|option| {
+                (command == Command::Database && option == "--out")
+                    || (command == Command::Report && option == "--node")
             })
-        };
-        let allowed = ask.is_none()
-            || (command == Command::Database && alone(|rest| rest.out = None))
-            || (command == Command::Report && alone(|rest| rest.node = None));
-
-        return (!allowed).then(|| {
-            "The options of 'certificate' only apply to 'certificate', --out to 'certificate' \
-             and 'database', and --node to 'certificate' and 'report'."
-                .to_string()
         });
+
+        return (!allowed).then_some(Refused::from(
+            "The options of 'certificate' only apply to 'certificate', --out to 'certificate' \
+             and 'database', and --node to 'certificate' and 'report'.",
+        ));
     }
 
-    let asked = ask.cloned().unwrap_or_default();
+    let unasked = CertificateAsk::default();
+    let asked = ask.unwrap_or(&unasked);
     let acts = asked.acts();
 
     if acts.len() > 1 {
-        return Some(format!(
+        return Some(Refused::from(format!(
             "'certificate' takes one act a line; {} given.",
             acts.join(" and ")
-        ));
+        )));
     }
 
     let none = asked.authority.is_none();
     match acts.first().copied() {
-        Some("--operator") if named => {
-            Some("'certificate --operator <person>' takes no argument: the request is made.".into())
-        }
-        Some("--sign") if !named => {
-            Some("'certificate <request> --sign <configuration>' needs the request.".into())
-        }
-        Some("--node") if named => Some("'certificate --node <node>' takes no argument.".into()),
-        Some("--node") if !none && asked.cluster.is_none() => Some(
-            "'certificate --node <node> --authority <folder>' needs --cluster <cluster>.".into(),
+        Some("--operator") if named => Some(Refused::from(
+            "'certificate --operator <person>' takes no argument: the request is made.",
+        )),
+        Some("--sign") if !named => Some(Refused::from(
+            "'certificate <request> --sign <configuration>' needs the request.",
+        )),
+        Some("--node") if named => Some(Refused::from(
+            "'certificate --node <node>' takes no argument.",
+        )),
+        Some("--node") if !none && asked.cluster.is_none() => Some(Refused::from(
+            "'certificate --node <node> --authority <folder>' needs --cluster <cluster>.",
+        )),
+        Some(act @ ("--revoke" | "--export" | "--backup")) if none => Some(Refused::from(format!(
+            "'certificate {act}' needs --authority <folder>."
+        ))),
+        Some("--import") if !named => Some(Refused::from(
+            "'certificate <chain> --import <folder>' needs the chain the authority signed.",
+        )),
+        Some(act @ ("--inspect" | "--revoke" | "--export" | "--backup")) if named => Some(
+            Refused::from(format!("'certificate {act}' takes no argument.")),
         ),
-        Some(act @ ("--revoke" | "--export" | "--backup")) if none => {
-            Some(format!("'certificate {act}' needs --authority <folder>."))
-        }
-        Some("--import") if !named => Some(
-            "'certificate <chain> --import <folder>' needs the chain the authority signed.".into(),
-        ),
-        Some(act @ ("--inspect" | "--revoke" | "--export" | "--backup")) if named => {
-            Some(format!("'certificate {act}' takes no argument."))
-        }
         None if none => Some(
             "'certificate' needs an act: --operator, --sign, --node, --inspect, --revoke, \
              --export, --backup or --import, a carried request with --authority, or \

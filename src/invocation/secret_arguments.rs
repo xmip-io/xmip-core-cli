@@ -4,6 +4,8 @@
 
 use std::io::Read;
 
+use crate::invocation::Refused;
+
 /// The options of `secret` alone.
 pub const OPTIONS: [&str; 2] = ["--kind", "--file"];
 
@@ -18,7 +20,8 @@ pub struct SecretAsk {
 
 impl SecretAsk {
     /// The value to set: the file's whole text where `--file` names one,
-    /// else standard input, its line end taken off.
+    /// read into a buffer the file's length sizes, else standard input,
+    /// its line end taken off where it was read.
     ///
     /// # Errors
     ///
@@ -30,73 +33,72 @@ impl SecretAsk {
 
         let mut text = String::new();
         input.read_to_string(&mut text)?;
-        Ok(text.trim_end_matches(['\r', '\n']).to_string())
+        text.truncate(text.trim_end_matches(['\r', '\n']).len());
+        Ok(text)
     }
 }
 
 /// Take the option at `index`: `None` where it is none of `secret`'s; else
 /// `Some`, with why where its value is missing.
 pub fn take(
-    args: &[String],
+    args: &[&str],
     index: &mut usize,
     ask: &mut Option<SecretAsk>,
-) -> Option<Result<(), String>> {
-    let option = args[*index].as_str();
+) -> Option<Result<(), Refused>> {
+    let option = args[*index];
 
     if !OPTIONS.contains(&option) {
         return None;
     }
 
-    let Some(value) = args
+    let Some(&value) = args
         .get(*index + 1)
         .filter(|value| !value.trim().is_empty())
     else {
-        return Some(Err(if option == "--kind" {
-            "--kind needs a kind: password, key or certificate.".to_string()
+        return Some(Err(Refused::from(if option == "--kind" {
+            "--kind needs a kind: password, key or certificate."
         } else {
-            "--file needs the path of the file holding the value.".to_string()
-        }));
+            "--file needs the path of the file holding the value."
+        })));
     };
     *index += 1;
 
     let asked = ask.get_or_insert_with(SecretAsk::default);
     if option == "--kind" {
-        asked.kind = Some(value.clone());
+        asked.kind = Some(value.to_string());
     } else {
-        asked.file = Some(value.clone());
+        asked.file = Some(value.to_string());
     }
 
     Some(Ok(()))
 }
 
 /// What the line asks of `secret`: a list, or one set where `set` (`--set`),
-/// from its argument `name` and its options.
+/// from its argument `name` and what its options `asked`.
 ///
 /// # Errors
 ///
 /// A name or an option with no `--set`, or a set naming no secret or no
 /// kind.
-pub fn ask(set: bool, name: &str, asked: Option<&SecretAsk>) -> Result<SecretAsk, String> {
-    let ask = asked.cloned().unwrap_or_default();
+pub fn ask(set: bool, name: &str, asked: Option<SecretAsk>) -> Result<SecretAsk, Refused> {
+    let ask = asked.unwrap_or_default();
 
     if !set {
         return if !name.is_empty() || ask.kind.is_some() || ask.file.is_some() {
-            Err(
+            Err(Refused::from(
                 "'secret <name>' needs --set, --kind and the value from --file or standard \
-                 input; 'secret' alone lists."
-                    .to_string(),
-            )
+                 input; 'secret' alone lists.",
+            ))
         } else {
             Ok(ask)
         };
     }
 
     if name.is_empty() || ask.kind.is_none() {
-        return Err(
-            "REFUSED: to set a secret, name it and its kind: 'secret <name> --set \
-                    --kind password|key|certificate'."
-                .to_string(),
-        );
+        return Err(Refused::from(
+            "REFUSED: to set a secret, name it and its kind: 'secret <name> --set --kind \
+             password|key|certificate'.",
+        ));
     }
 
     Ok(SecretAsk {

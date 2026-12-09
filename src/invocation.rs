@@ -9,8 +9,11 @@ pub mod audit_arguments;
 pub mod certificate_arguments;
 pub mod database_arguments;
 pub mod noun_arguments;
+pub mod refused;
 pub mod report_arguments;
 pub mod secret_arguments;
+
+use std::borrow::Cow;
 
 use action::ActionId;
 use operate::surface::choice::SurfaceLine;
@@ -21,6 +24,7 @@ use audit_arguments::AuditAsk;
 use certificate_arguments::CertificateAsk;
 use database_arguments::DatabaseAsk;
 use noun_arguments::{Acting, Selectors};
+pub use refused::Refused;
 use report_arguments::ReportAsk;
 use secret_arguments::SecretAsk;
 
@@ -115,12 +119,13 @@ impl Invocation {
     /// # Errors
     ///
     /// Why the line cannot be obeyed.
-    pub fn parse(args: &[String]) -> Result<Self, String> {
+    pub fn parse(args: &[impl AsRef<str>]) -> Result<Self, Refused> {
+        let args: Vec<&str> = args.iter().map(AsRef::as_ref).collect();
         let mut read = Read::default();
         let mut index = 0;
 
         while index < args.len() {
-            read.take(args, &mut index)?;
+            read.take(&args, &mut index)?;
             index += 1;
         }
 
@@ -128,10 +133,11 @@ impl Invocation {
     }
 }
 
-/// What the line said, option by option, before it is judged whole.
+/// What the line said, option by option, before it is judged whole: its
+/// words borrowed, and a value owned once it is kept.
 #[derive(Default)]
-struct Read {
-    words: Vec<String>,
+struct Read<'a> {
+    words: Vec<&'a str>,
     json: bool,
     follow: bool,
     remote: Option<String>,
@@ -139,18 +145,18 @@ struct Read {
     snapshot: Option<String>,
     who: Option<String>,
     audit: Option<AuditAsk>,
-    audit_options: Vec<String>,
+    audit_options: Vec<&'a str>,
     selectors: Selectors,
-    acting: Acting,
+    acting: Acting<'a>,
     certificate: Option<CertificateAsk>,
     secret: Option<SecretAsk>,
     report: Option<ReportAsk>,
-    noun_options: Vec<String>,
+    noun_options: Vec<&'a str>,
 }
 
-impl Read {
-    fn take(&mut self, args: &[String], index: &mut usize) -> Result<(), String> {
-        let arg = args[*index].clone();
+impl<'a> Read<'a> {
+    fn take(&mut self, args: &[&'a str], index: &mut usize) -> Result<(), Refused> {
+        let arg = args[*index];
 
         if let Some(taken) = audit_arguments::take(args, index, &mut self.audit) {
             taken?;
@@ -170,44 +176,44 @@ impl Read {
             return Ok(());
         }
 
-        let next = args.get(*index + 1).map(String::as_str);
+        let next = args.get(*index + 1).copied();
 
-        match arg.as_str() {
+        match arg {
             "--json" => self.json = true,
             "--follow" => self.follow = true,
             "--remote" => {
                 if let Some(refused) = remote_refusal(next) {
-                    return Err(refused.to_string());
+                    return Err(Refused::from(refused));
                 }
                 *index += 1;
                 self.remote = next.map(str::to_string);
             }
             "--local" => {
                 if let Some(refused) = local_refusal(next) {
-                    return Err(refused.to_string());
+                    return Err(Refused::from(refused));
                 }
                 *index += 1;
                 self.local = next.map(str::to_string);
             }
             "--who" => {
                 let Some(who) = next.filter(|who| !who.trim().is_empty()) else {
-                    return Err("--who needs a name.".to_string());
+                    return Err(Refused::from("--who needs a name."));
                 };
                 *index += 1;
                 self.who = Some(who.to_string());
             }
             "--snapshot" => {
                 let Some(path) = next else {
-                    return Err("--snapshot needs a path.".to_string());
+                    return Err(Refused::from("--snapshot needs a path."));
                 };
                 *index += 1;
                 self.snapshot = Some(path.to_string());
             }
-            "--help" | "-h" => self.words.insert(0, "help".to_string()),
+            "--help" | "-h" => self.words.insert(0, "help"),
             // A status code is zero or negative, so '-22' is a word, not an
             // option.
             _ if arg.starts_with('-') && arg.parse::<i32>().is_err() => {
-                return Err(format!("'{arg}' is not a xmip option. Try 'xmip help'."));
+                return Err(Refused::NoOption(arg.to_string()));
             }
             _ => self.words.push(arg),
         }
@@ -215,8 +221,8 @@ impl Read {
         Ok(())
     }
 
-    fn finish(self) -> Result<Invocation, String> {
-        let Some(word) = self.words.first() else {
+    fn finish(self) -> Result<Invocation, Refused> {
+        let Some(&word) = self.words.first() else {
             return Ok(Invocation {
                 json: self.json,
                 follow: self.follow,
@@ -229,37 +235,37 @@ impl Read {
         };
 
         let Some((command, fewest, most)) = Command::named(word) else {
-            return Err(format!("'{word}' is not a xmip command. Try 'xmip help'."));
+            return Err(Refused::NoCommand(word.to_string()));
         };
         let arguments = self.words.len() - 1;
 
         if arguments < fewest || arguments > most {
-            return Err(if most == 0 {
-                format!("'{word}' takes no argument. Try 'xmip help'.")
-            } else if fewest == 0 {
-                format!("'{word}' takes at most one argument. Try 'xmip help'.")
-            } else {
-                format!("'{word}' takes exactly one argument. Try 'xmip help'.")
+            return Err(Refused::Arguments {
+                command: word.to_string(),
+                fewest,
+                most,
             });
         }
 
         self.judged(command, arguments == 1)
     }
 
-    fn judged(self, command: Command, named: bool) -> Result<Invocation, String> {
+    fn judged(self, command: Command, named: bool) -> Result<Invocation, Refused> {
         if self.follow && !matches!(command, Command::Health | Command::Measure) {
-            return Err("--follow only applies to 'health' or 'measure'.".to_string());
+            return Err(Refused::Applies {
+                option: Cow::Borrowed("--follow"),
+                to: "'health' or 'measure'",
+            });
         }
         if self.who.is_some()
             && command != Command::Pause
             && !(command.is_noun() && (self.acting.act.is_some() || self.acting.set))
         {
-            return Err(
-                "--who only applies to 'pause', to --act on 'event-subscriptions', \
-                        'subscriptions', 'dead-messages', 'message' or 'instances', and to \
-                        --set on 'secret'."
-                    .to_string(),
-            );
+            return Err(Refused::Applies {
+                option: Cow::Borrowed("--who"),
+                to: "'pause', to --act on 'event-subscriptions', 'subscriptions', \
+                     'dead-messages', 'message' or 'instances', and to --set on 'secret'",
+            });
         }
 
         let refused = noun_arguments::misplaced(command, &self.acting)
@@ -271,15 +277,15 @@ impl Read {
         }
 
         let argument = if named {
-            self.words[1].clone()
+            self.words[1].to_string()
         } else {
             String::new()
         };
-        let noun_act = noun_arguments::action(command, self.acting.act.as_deref())?;
+        let noun_act = noun_arguments::action(command, self.acting.act)?;
         if let Some(refused) = noun_arguments::unacted(command, named, noun_act) {
             return Err(refused);
         }
-        let audit = self.audit.clone().unwrap_or_default();
+        let audit = self.audit.unwrap_or_default();
         let out = self.certificate.as_ref().and_then(|ask| ask.out.as_deref());
         let database = (command == Command::Database)
             .then(|| {
@@ -287,25 +293,44 @@ impl Read {
             })
             .transpose()?;
         let secret = (command == Command::Secret)
-            .then(|| secret_arguments::ask(self.acting.set, &argument, self.secret.as_ref()))
+            .then(|| secret_arguments::ask(self.acting.set, &argument, self.secret))
             .transpose()?;
         let node = self
             .certificate
             .as_ref()
             .and_then(|ask| ask.node.as_deref());
         let report = (command == Command::Report)
-            .then(|| report_arguments::ask(&argument, self.report.as_ref(), node))
+            .then(|| report_arguments::ask(&argument, self.report, node))
             .transpose()?;
 
+        // What audit's words ask goes to the one command that reads them:
+        // `audit` itself, a noun's list, or where `message` and `secret`
+        // stand.
         let pattern = named.then(|| argument.clone());
-        let listed = matches!(
-            command,
-            Command::EventSubscriptions
-                | Command::Subscriptions
-                | Command::DeadMessages
-                | Command::Instances
-        );
         let message = command == Command::Message;
+        let (from, most) = if message {
+            (u64::from(audit.offset), audit.limit)
+        } else {
+            (0, 0)
+        };
+        let (asked, noun, location) = match command {
+            Command::Audit => (Some(AuditAsk { pattern, ..audit }), None, None),
+            Command::EventSubscriptions
+            | Command::Subscriptions
+            | Command::DeadMessages
+            | Command::Instances => {
+                let listed = NounAsk {
+                    pattern,
+                    location: audit.location,
+                    sort: audit.sort,
+                    order: audit.order,
+                    selectors: self.selectors,
+                };
+                (None, Some(listed), None)
+            }
+            Command::Message | Command::Secret => (None, None, audit.location),
+            _ => (None, None, None),
+        };
 
         Ok(Invocation {
             command,
@@ -315,24 +340,13 @@ impl Read {
             local: self.local,
             snapshot: self.snapshot,
             who: self.who,
-            audit: (command == Command::Audit).then(|| AuditAsk {
-                pattern: pattern.clone(),
-                ..audit.clone()
-            }),
-            noun: listed.then(|| NounAsk {
-                pattern,
-                location: audit.location.clone(),
-                sort: audit.sort.clone(),
-                order: audit.order.clone(),
-                selectors: self.selectors,
-            }),
+            audit: asked,
+            noun,
             act: noun_act,
             yes: self.acting.yes,
-            location: matches!(command, Command::Message | Command::Secret)
-                .then(|| audit.location.clone())
-                .flatten(),
-            from: if message { u64::from(audit.offset) } else { 0 },
-            most: if message { audit.limit } else { 0 },
+            location,
+            from,
+            most,
             certificate: (command == Command::Certificate)
                 .then(|| self.certificate.unwrap_or_default()),
             database,

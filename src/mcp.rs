@@ -12,6 +12,8 @@ pub mod resources;
 pub mod server;
 pub mod tools;
 
+use std::fmt::Display;
+
 use serde_json::Value;
 
 use crate::json::{self, Escaping, Json};
@@ -29,7 +31,7 @@ pub fn result(id: &Value, body: impl FnOnce(&mut Json)) -> String {
 
 /// An error, as one line; a null id where the request's could not be read.
 #[must_use]
-pub fn error(id: Option<&Value>, code: i64, said: &str) -> String {
+pub fn error(id: Option<&Value>, code: i64, said: &(impl Display + ?Sized)) -> String {
     message(id, |json| {
         json.object("error", |json| {
             json.number("code", code);

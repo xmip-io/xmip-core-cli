@@ -25,10 +25,33 @@ pub mod text_table;
 pub mod time;
 pub mod usage;
 
+use std::fmt::Display;
 use std::io::Write;
 
-/// One line on `writer`, ended by a line feed; a writer that fails takes
-/// nothing more, as a closed pipe does.
-pub fn say(writer: &mut dyn Write, text: &str) {
+/// One line on `writer`, ended by a line feed, written as it is formatted:
+/// a sentence a caller composes is handed as `format_args!`, never built in
+/// a `String` first. A writer that fails takes nothing more, as a closed
+/// pipe does.
+pub fn say(writer: &mut dyn Write, text: &(impl Display + ?Sized)) {
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "every line the command line says is written here: a writer that fails, as a \
+                  closed pipe does, takes nothing more, and the exit is the answer's, not the \
+                  console's"
+    )]
     let _ = writeln!(writer, "{text}");
+}
+
+/// A refusal on `error`: its words, or under `--json` the one document
+/// `{"refused": words}`, so a program reads a refusal as it reads an
+/// answer.
+pub fn refuse(error: &mut dyn Write, refused: &(impl Display + ?Sized), json: bool) {
+    if json {
+        say(
+            error,
+            &json::Json::document(|document| document.string("refused", refused)),
+        );
+    } else {
+        say(error, refused);
+    }
 }

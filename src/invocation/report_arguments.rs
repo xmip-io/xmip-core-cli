@@ -3,6 +3,8 @@
 //! for `--node` where it is a cluster's, at `--parameter`, one `--row` in
 //! full.
 
+use crate::invocation::Refused;
+
 /// The options of `report` alone; `--node` is `certificate`'s too.
 pub const OPTIONS: [&str; 3] = ["--configuration", "--parameter", "--row"];
 
@@ -19,11 +21,11 @@ pub struct ReportAsk {
 /// Take the option at `index`: `None` where it is none of `report`'s;
 /// else `Some`, with why where its value is missing.
 pub fn take(
-    args: &[String],
+    args: &[&str],
     index: &mut usize,
     ask: &mut Option<ReportAsk>,
-) -> Option<Result<(), String>> {
-    let option = args[*index].as_str();
+) -> Option<Result<(), Refused>> {
+    let option = args[*index];
 
     if !OPTIONS.contains(&option) {
         return None;
@@ -34,16 +36,17 @@ pub fn take(
         .filter(|value| !value.trim().is_empty())
     else {
         return Some(Err(if option == "--configuration" {
-            "--configuration needs the path of a node's configuration or a cluster.xmip."
-                .to_string()
+            Refused::from(
+                "--configuration needs the path of a node's configuration or a cluster.xmip.",
+            )
         } else {
-            format!("{option} needs a value.")
+            Refused::from(format!("{option} needs a value."))
         }));
     };
     *index += 1;
 
     let taken = ask.get_or_insert_with(ReportAsk::default);
-    let value = Some(value.clone());
+    let value = Some((*value).to_string());
     match option {
         "--configuration" => taken.configuration = value,
         "--parameter" => taken.parameter = value,
@@ -53,34 +56,32 @@ pub fn take(
     Some(Ok(()))
 }
 
-/// What the line asks of `report`, its argument `name` and `node` from
-/// `--node`.
+/// What the line asks of `report`: its argument `name`, what its options
+/// `asked`, and `node` from `--node`.
 ///
 /// # Errors
 ///
 /// A probe naming no Report, or a probe's option with nothing to probe.
-pub fn ask(name: &str, asked: Option<&ReportAsk>, node: Option<&str>) -> Result<ReportAsk, String> {
+pub fn ask(name: &str, asked: Option<ReportAsk>, node: Option<&str>) -> Result<ReportAsk, Refused> {
     let ask = ReportAsk {
         name: name.to_string(),
         node: node.map(str::to_string),
-        ..asked.cloned().unwrap_or_default()
+        ..asked.unwrap_or_default()
     };
 
     if ask.configuration.is_some() && ask.name.is_empty() {
-        return Err(
+        return Err(Refused::from(
             "'report --configuration <path>' needs the Report to open: 'report <name> \
-                    --configuration <path>'."
-                .to_string(),
-        );
+             --configuration <path>'.",
+        ));
     }
     if ask.configuration.is_none()
         && (ask.parameter.is_some() || ask.row.is_some() || ask.node.is_some())
     {
-        return Err(
-            "--parameter, --row and --node open a Report on a configuration: \
-                    'report <name> --configuration <path>'."
-                .to_string(),
-        );
+        return Err(Refused::from(
+            "--parameter, --row and --node open a Report on a configuration: 'report <name> \
+             --configuration <path>'.",
+        ));
     }
 
     Ok(ask)

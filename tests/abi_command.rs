@@ -5,7 +5,7 @@ use xmip_core_cli::command::abi;
 fn answered(json: bool) -> (i32, String) {
     let mut output = Vec::new();
     let exit = abi::run(json, &mut output);
-    (exit, String::from_utf8(output).expect("UTF-8"))
+    (exit, String::from_utf8_lossy_owned(output))
 }
 
 #[test]

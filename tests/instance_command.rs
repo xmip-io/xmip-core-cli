@@ -64,6 +64,10 @@ fn published() -> (TestCluster, Published) {
 }
 
 /// The places of the rows the Instances `ids` head, in the list written.
+#[expect(
+    clippy::panic,
+    reason = "a list without a row the test wrote fails the test, with the list"
+)]
 fn rows(text: &str, ids: &[&str]) -> Vec<usize> {
     ids.iter()
         .map(|id| {

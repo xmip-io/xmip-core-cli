@@ -159,7 +159,7 @@ fn yes_asks_the_surface_once_with_every_object_the_action_applies_to() {
             "",
         );
 
-        let asked = surface.asked.lock().expect("asked");
+        let asked = std::mem::take(&mut *surface.asked.lock().expect("asked"));
         assert_eq!(asked.len(), 1, "{list}: one call");
         let (id, objects, who) = &asked[0];
         let declared = id.declared().map(|(_, declared)| declared.word());
@@ -304,7 +304,7 @@ fn acted(
             stop: &stop,
         },
     );
-    let said = String::from_utf8([output, error].concat()).expect("UTF-8");
+    let said = String::from_utf8_lossy_owned([output, error].concat());
     (exit, said)
 }
 

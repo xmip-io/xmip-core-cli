@@ -26,6 +26,10 @@ struct Written {
 }
 
 impl Written {
+    #[expect(
+        clippy::expect_used,
+        reason = "a test's own folder that takes no snapshot fails the test"
+    )]
     fn new(name: &str) -> Self {
         let cluster = test_cluster();
         let processor = cluster.node(0).name.clone();
@@ -45,7 +49,7 @@ impl Written {
              to = \"node/{processor}/process/onward\"\n",
             scope = cluster.scope(),
         );
-        std::fs::write(&path, text).expect("the snapshot is written");
+        std::fs::write(&path, text).expect("the snapshot should be written");
 
         Self {
             path,
@@ -65,7 +69,7 @@ impl Written {
 }
 
 fn text(output: Vec<u8>) -> String {
-    String::from_utf8(output).expect("UTF-8")
+    String::from_utf8_lossy_owned(output)
 }
 
 #[test]
@@ -110,7 +114,7 @@ fn a_listed_row_says_from_and_to() {
 #[test]
 fn a_subscription_says_the_send_ports_it_reaches() {
     let written = Written::new("subscriptions");
-    let path = written.path.clone();
+    let path = written.path;
 
     let answered = fake::answered(&["subscriptions", "--json"], || {
         Box::new(SnapshotSurface::new(&path, Arc::new(xcore::SystemClock)))

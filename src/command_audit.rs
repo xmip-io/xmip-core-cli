@@ -7,9 +7,12 @@
 //! the capability decides: `XMIP_AUDIT_DIRECTORY`, else the operating
 //! system's log, which also takes a record the directory cannot.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use audit_file::FileSink;
+use xaudit::AuditError;
+use xaudit::emit::AuditOutcome;
 use xaudit::program_audit::ProgramAudit;
 use xcore::{ExecutionPhase, Severity};
 
@@ -54,7 +57,7 @@ pub fn action(command: Command) -> &'static str {
 /// option stated, and what `audit` asked in its query's words.
 #[must_use]
 pub fn properties(invocation: &Invocation) -> BTreeMap<String, String> {
-    let mut said = BTreeMap::from([("user".to_string(), user::name())]);
+    let mut said = BTreeMap::from([("user".to_string(), user::name().to_owned())]);
     let mut stated = |key: &str, value: Option<&str>| {
         if let Some(value) = value {
             said.insert(key.to_string(), value.to_string());
@@ -96,12 +99,6 @@ pub fn begun(audit: &ProgramAudit, invocation: &Invocation) {
 pub fn ended(audit: &ProgramAudit, invocation: &Invocation, exit: i32, complaint: &str) {
     let mut said = properties(invocation);
     said.insert("exit".to_string(), exit.to_string());
-    let words = complaint.trim();
-    let failure = if words.is_empty() {
-        format!("exit {exit}")
-    } else {
-        words.to_string()
-    };
 
     kept(if exit == 0 {
         audit.record(
@@ -112,6 +109,12 @@ pub fn ended(audit: &ProgramAudit, invocation: &Invocation, exit: i32, complaint
             said,
         )
     } else {
+        let words = complaint.trim();
+        let failure: Cow<'_, str> = if words.is_empty() {
+            Cow::Owned(format!("exit {exit}"))
+        } else {
+            Cow::Borrowed(words)
+        };
         audit.record(
             action(invocation.command),
             ExecutionPhase::Failure,
@@ -125,7 +128,7 @@ pub fn ended(audit: &ProgramAudit, invocation: &Invocation, exit: i32, complaint
 /// A line that could not be obeyed, with why.
 pub fn refused(audit: &ProgramAudit, problem: &str) {
     let said = BTreeMap::from([
-        ("user".to_string(), user::name()),
+        ("user".to_string(), user::name().to_owned()),
         ("exit".to_string(), "2".to_string()),
     ]);
 
@@ -138,6 +141,19 @@ pub fn refused(audit: &ProgramAudit, problem: &str) {
     ));
 }
 
-// What became of a record is the capability's to say: a record the
-// operating system's log took instead is said there, and none is lost here.
-fn kept<T, E>(_outcome: Result<T, E>) {}
+// What became of a record is the capability's to say: a record the sink
+// cannot keep is the operating system's log's, said there. One neither
+// keeps is lost to the audit alone: the answer and its exit stand as they
+// are, and a line about it on the console would be read as the answer's.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "each record's outcome is taken whole here, so that its loss is said once"
+)]
+fn kept(outcome: Result<AuditOutcome, AuditError>) {
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "a record neither the sink nor the operating system's log kept is the audit's \
+                  loss, said by the capability; the command's answer does not change for it"
+    )]
+    let _ = outcome;
+}

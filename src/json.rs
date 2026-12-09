@@ -7,7 +7,7 @@
 //! read before; an MCP message escapes only what JSON requires, since the
 //! document it carries is itself a string inside it.
 
-use std::fmt::Write as _;
+use std::fmt::{self, Display};
 
 /// How a document escapes its strings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,33 +62,35 @@ impl Json {
         self.out.push(':');
     }
 
-    fn quoted(&mut self, text: &str) {
+    // `text` quoted, escaped as it is formatted.
+    fn quoted(&mut self, text: &(impl Display + ?Sized)) {
         self.out.push('"');
-        for character in text.chars() {
-            escape(&mut self.out, character, self.escaping);
-        }
+        let mut escaped = Escaped {
+            out: &mut self.out,
+            escaping: self.escaping,
+        };
+        formatted(&mut escaped, format_args!("{text}"));
         self.out.push('"');
     }
 
-    /// `"name":"value"`.
-    pub fn string(&mut self, name: &str, value: &str) {
+    /// `"name":"value"`, `value` escaped as it is formatted: a sentence a
+    /// caller composes is handed as `format_args!`.
+    pub fn string(&mut self, name: &str, value: &(impl Display + ?Sized)) {
         self.name(name);
         self.quoted(value);
     }
 
     /// `"name":"moment"`, a moment as `time::document` writes it, quoted and
     /// never escaped, as .NET writes a date and time: its `+` stays a `+`.
-    pub fn moment(&mut self, name: &str, moment: &str) {
+    pub fn moment(&mut self, name: &str, moment: &(impl Display + ?Sized)) {
         self.name(name);
-        self.out.push('"');
-        self.out.push_str(moment);
-        self.out.push('"');
+        formatted(&mut self.out, format_args!("\"{moment}\""));
     }
 
     /// `"name":value`, a whole number.
     pub fn number(&mut self, name: &str, value: impl Into<i128>) {
         self.name(name);
-        let _ = write!(self.out, "{}", value.into());
+        formatted(&mut self.out, format_args!("{}", value.into()));
     }
 
     /// `"name":value`, a number with a fraction, as .NET's shortest
@@ -151,7 +153,7 @@ impl Json {
     }
 
     /// A string, as a value of an array.
-    pub fn string_value(&mut self, value: &str) {
+    pub fn string_value(&mut self, value: &(impl Display + ?Sized)) {
         self.next();
         self.quoted(value);
     }
@@ -166,9 +168,9 @@ impl Json {
 
     fn raw_decimal(&mut self, value: f64) {
         if value.is_finite() && value.fract() == 0.0 && value.abs() < 1e15 {
-            let _ = write!(self.out, "{value:.0}");
+            formatted(&mut self.out, format_args!("{value:.0}"));
         } else {
-            let _ = write!(self.out, "{value}");
+            formatted(&mut self.out, format_args!("{value}"));
         }
     }
 }
@@ -192,7 +194,7 @@ impl Json {
             serde_json::Value::Null => self.out.push_str("null"),
             serde_json::Value::Bool(yes) => self.out.push_str(if *yes { "true" } else { "false" }),
             serde_json::Value::Number(number) => {
-                let _ = write!(self.out, "{number}");
+                formatted(&mut self.out, format_args!("{number}"));
             }
             serde_json::Value::String(text) => self.quoted(text),
             serde_json::Value::Array(values) => self.inside('[', ']', |json| {
@@ -209,23 +211,53 @@ impl Json {
     }
 }
 
-// One character, escaped as `escaping` says.
-fn escape(out: &mut String, character: char, escaping: Escaping) {
-    match character {
-        '\n' => out.push_str("\\n"),
-        '\r' => out.push_str("\\r"),
-        '\t' => out.push_str("\\t"),
-        '\u{8}' => out.push_str("\\b"),
-        '\u{c}' => out.push_str("\\f"),
-        '\\' => out.push_str("\\\\"),
-        '"' if escaping == Escaping::Relaxed => out.push_str("\\\""),
-        _ if needs_escape(character, escaping) => {
-            let mut units = [0u16; 2];
-            for unit in character.encode_utf16(&mut units) {
-                let _ = write!(out, "\\u{unit:04X}");
+// Text formatted onto `out`, a writer into the document's `String`, which
+// takes every write.
+fn formatted(out: &mut impl fmt::Write, text: fmt::Arguments<'_>) {
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "every writer here writes into the document's String, whose fmt::Write never \
+                  fails"
+    )]
+    let _ = out.write_fmt(text);
+}
+
+// The document's text as a writer that escapes each character it is
+// handed, as the document escapes.
+struct Escaped<'a> {
+    out: &'a mut String,
+    escaping: Escaping,
+}
+
+impl Escaped<'_> {
+    // One character, escaped as the document says.
+    fn escape(&mut self, character: char) {
+        let out = &mut *self.out;
+        match character {
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            '\\' => out.push_str("\\\\"),
+            '"' if self.escaping == Escaping::Relaxed => out.push_str("\\\""),
+            _ if needs_escape(character, self.escaping) => {
+                let mut units = [0u16; 2];
+                for unit in character.encode_utf16(&mut units) {
+                    formatted(out, format_args!("\\u{unit:04X}"));
+                }
             }
+            _ => out.push(character),
         }
-        _ => out.push(character),
+    }
+}
+
+impl fmt::Write for Escaped<'_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        for character in text.chars() {
+            self.escape(character);
+        }
+        Ok(())
     }
 }
 
@@ -264,7 +296,8 @@ mod tests {
         assert_eq!(
             document,
             format!(
-                r#"{{"scope":"{scope}","severity":40,"valid":true,"observed":null,"problems":["one",{{"n":-2}}]}}"#
+                r#"{{"scope":"{scope}","severity":40,"valid":true,"observed":null,{}}}"#,
+                r#""problems":["one",{"n":-2}]"#
             )
         );
     }

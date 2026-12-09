@@ -26,13 +26,21 @@ pub fn run(
         // answers for none rather than ending the follow.
         let now =
             ScopeSelection::of(surface, &chosen.argument).unwrap_or_else(|_| ScopeSelection {
+                argument: chosen.argument.clone(),
+                patterned: chosen.patterned,
                 scopes: Vec::new(),
-                ..chosen.clone()
             });
         let answer = document(surface, &now);
 
         if last.as_ref() != Some(&answer) {
             crate::say(output, &answer);
+            // A follower reads each record as it is said, so each is
+            // flushed: one record is the batch here.
+            #[expect(
+                clippy::let_underscore_must_use,
+                reason = "a reader that went away, as a closed pipe does, takes nothing more; \
+                          the follow ends at Ctrl+C, not at the console"
+            )]
             let _ = output.flush();
             last = Some(answer);
         }

@@ -1,7 +1,14 @@
 //! What the nouns' tests share: a publication written to a folder of its
 //! own and read as a snapshot, a line answered by the noun it names, and
 //! the words a person reads found in their order whatever the spacing.
+//!
+//! A helper here fails the test that called it where what the test wrote
+//! does not hold — a folder it cannot write, a line it wrote that does not
+//! parse — as an `expect` in the test itself would.
 
+// `allow`, not `expect`: each test file mounts this module and uses its own
+// part, so what is dead differs from one test crate to the next, and an
+// `expect` would go unfulfilled in a crate that uses every part.
 #![allow(dead_code, reason = "each test file uses its own part")]
 
 use std::path::PathBuf;
@@ -17,54 +24,70 @@ use xmip_core_cli::run::Writers;
 use xmip_core_cli::system::user;
 
 /// A publication in a folder of its own, gone with it.
-pub struct Published {
+pub(crate) struct Published {
     folder: Folder,
-    pub file: PathBuf,
+    pub(crate) file: PathBuf,
 }
 
 impl Published {
     /// `text` written as `<cluster>-snapshot.xmip` in a new folder.
-    pub fn new(kind: &str, cluster: &str, text: &str) -> Self {
+    #[expect(
+        clippy::expect_used,
+        reason = "a test's own folder that takes no file fails the test"
+    )]
+    pub(crate) fn new(kind: &str, cluster: &str, text: &str) -> Self {
         let folder = Folder::new(&format!("cli-{kind}"));
         let file = folder.join(format!("{cluster}-snapshot.xmip"));
-        std::fs::write(&file, text).expect("written");
+        std::fs::write(&file, text).expect("the publication should be written");
 
         Self { folder, file }
     }
 
     /// The publication's surface.
-    pub fn surface(&self) -> SnapshotSurface {
+    pub(crate) fn surface(&self) -> SnapshotSurface {
         SnapshotSurface::new(&self.file, Arc::new(xcore::SystemClock))
     }
 
     /// Another file in its folder, written with `text`.
-    pub fn beside(&self, name: &str, text: &str) -> PathBuf {
+    #[expect(
+        clippy::expect_used,
+        reason = "a test's own folder that takes no file fails the test"
+    )]
+    pub(crate) fn beside(&self, name: &str, text: &str) -> PathBuf {
         let file = self.folder.join(name);
-        std::fs::write(&file, text).expect("written");
+        std::fs::write(&file, text).expect("the file should be written");
         file
     }
 }
 
 /// The line `args` says, which must parse.
-pub fn line(args: &[&str]) -> Invocation {
-    let words: Vec<String> = args.iter().map(ToString::to_string).collect();
-    Invocation::parse(&words).unwrap_or_else(|problem| panic!("{problem}"))
+#[expect(
+    clippy::panic,
+    reason = "a line the test wrote that does not parse fails the test, with its refusal"
+)]
+pub(crate) fn line(args: &[&str]) -> Invocation {
+    Invocation::parse(args).unwrap_or_else(|problem| panic!("{problem}"))
 }
 
 /// Why the line `args` cannot be obeyed.
-pub fn refused(args: &[&str]) -> String {
-    let words: Vec<String> = args.iter().map(ToString::to_string).collect();
-    Invocation::parse(&words).expect_err("refused")
+#[expect(
+    clippy::expect_used,
+    reason = "a line the test wrote to be refused that parses fails the test"
+)]
+pub(crate) fn refused(args: &[&str]) -> String {
+    Invocation::parse(args)
+        .expect_err("the line should be refused")
+        .to_string()
 }
 
 /// What `invocation`'s noun answered over `surface`, its input `input`:
 /// its exit, its output and its error.
-pub fn run(
+pub(crate) fn run(
     surface: &dyn OperatorSurface,
     invocation: &Invocation,
     input: &str,
 ) -> (i32, String, String) {
-    let who = operate::surface::acted::who(invocation.who.as_deref(), &user::name());
+    let who = operate::surface::acted::who(invocation.who.as_deref(), user::name());
     let (mut output, mut error) = (Vec::new(), Vec::new());
     let mut input = input.as_bytes();
     let stop = AtomicBool::new(false);
@@ -82,14 +105,14 @@ pub fn run(
 
     (
         exit,
-        String::from_utf8(output).expect("UTF-8"),
-        String::from_utf8(error).expect("UTF-8"),
+        String::from_utf8_lossy_owned(output),
+        String::from_utf8_lossy_owned(error),
     )
 }
 
 /// Whether `parts` stand in `text` in their order, each run of white space
 /// between them of any length, as a person's columns hold them.
-pub fn in_order(text: &str, parts: &[&str]) -> bool {
+pub(crate) fn in_order(text: &str, parts: &[&str]) -> bool {
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let wanted = parts
         .iter()
@@ -100,6 +123,10 @@ pub fn in_order(text: &str, parts: &[&str]) -> bool {
 }
 
 /// A JSON document, read.
-pub fn document(text: &str) -> serde_json::Value {
+#[expect(
+    clippy::panic,
+    reason = "an answer that is no JSON document fails the test, with the text"
+)]
+pub(crate) fn document(text: &str) -> serde_json::Value {
     serde_json::from_str(text).unwrap_or_else(|unread| panic!("{unread}: {text}"))
 }

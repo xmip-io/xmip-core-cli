@@ -26,18 +26,19 @@ impl Directory {
         };
         let (mut output, mut error) = (Vec::new(), Vec::new());
         let exit = answer(asked, &audited, json, &mut output, &mut error);
-        (
-            exit,
-            String::from_utf8(output).expect("UTF-8"),
-            String::from_utf8(error).expect("UTF-8").trim().to_string(),
-        )
+        let error = String::from_utf8_lossy(&error).trim().to_owned();
+        (exit, String::from_utf8_lossy_owned(output), error)
     }
 
     // Every Report, as the runtime lists them.
+    #[expect(
+        clippy::expect_used,
+        reason = "a listing that is no JSON document fails the test"
+    )]
     fn listing(&self) -> Value {
         let (exit, said, error) = self.run(&ReportAsk::default(), true);
         assert_eq!(exit, 0, "{error}");
-        serde_json::from_str(&said).expect("one document")
+        serde_json::from_str(&said).expect("the listing should be one document")
     }
 }
 
@@ -113,6 +114,10 @@ fn a_quick_entry_is_shown_with_the_command_that_presents_it() {
 }
 
 // The first entry of the list a Quest probes for, built.
+#[expect(
+    clippy::expect_used,
+    reason = "a listing without a built Quest fails the test"
+)]
 fn quest_built(listing: &Value) -> Value {
     let quest = listing["kinds"]
         .as_array()
@@ -120,15 +125,19 @@ fn quest_built(listing: &Value) -> Value {
         .flatten()
         .find(|kind| kind["word"] == "quest")
         .map(|kind| kind["kind"].clone())
-        .expect("the kind a Quest is");
+        .expect("the listing should name the kind a Quest is");
     entries(listing)
         .into_iter()
         .find(|entry| entry["kind"] == quest && entry["available"] == true)
-        .expect("a Quest built")
+        .expect("a Quest should be built")
 }
 
 // Each quick entry the runtime reads itself: available, presented by no
 // other reader, and opened at its levels (ADR-0072, amendment 2026-12-09).
+#[expect(
+    clippy::expect_used,
+    reason = "a listing without the quick kind fails the test"
+)]
 fn read_built(listing: &Value) -> Vec<Value> {
     let quick = listing["kinds"]
         .as_array()
@@ -136,7 +145,7 @@ fn read_built(listing: &Value) -> Vec<Value> {
         .flatten()
         .find(|kind| kind["word"] == "existing-data")
         .map(|kind| kind["kind"].clone())
-        .expect("the kind a quick Report is");
+        .expect("the listing should name the kind a quick Report is");
     entries(listing)
         .into_iter()
         .filter(|entry| {

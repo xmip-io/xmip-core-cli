@@ -17,8 +17,8 @@ fn rendered(said: &ConfigurationVerdict, json: bool) -> (i32, String, String) {
     let exit = verdict(said, json, &mut output, &mut error);
     (
         exit,
-        String::from_utf8(output).expect("UTF-8"),
-        String::from_utf8(error).expect("UTF-8"),
+        String::from_utf8_lossy_owned(output),
+        String::from_utf8_lossy_owned(error),
     )
 }
 

@@ -4,6 +4,8 @@
 //! the scope's row as `show` gives it, then the rows beneath it as `list`
 //! does. A URI with a wildcard is not a resource; the tools take wildcards.
 
+use std::fmt::Display;
+
 use serde_json::Value;
 
 use net::rpc::code;
@@ -55,7 +57,7 @@ pub fn write_templates(json: &mut Json) {
         template(
             json,
             ("xmip:///{cluster}/node/{node}/{+path}", "beneath a node"),
-            &format!(
+            &format_args!(
                 "What a node runs, as its path beneath the node: a stage ({}) and what runs \
                  there, and the rest the node publishes; list a node to see it.",
                 node::Stage::WORDS.join(", ")
@@ -84,7 +86,9 @@ pub fn read(server: &McpServer<'_>, id: &Value, parameters: Option<&Value>) -> S
         return error(
             Some(id),
             code::INVALID_PARAMS,
-            &format!("{uri} is a wildcard, and a resource is one scope; the tools take wildcards."),
+            &format_args!(
+                "{uri} is a wildcard, and a resource is one scope; the tools take wildcards."
+            ),
         );
     }
 
@@ -115,7 +119,11 @@ fn content(json: &mut Json, uri: &str, document: &str) {
     });
 }
 
-fn template(json: &mut Json, (template, name): (&str, &str), description: &str) {
+fn template(
+    json: &mut Json,
+    (template, name): (&str, &str),
+    description: &(impl Display + ?Sized),
+) {
     json.object_value(|json| {
         json.string("uriTemplate", template);
         json.string("name", name);

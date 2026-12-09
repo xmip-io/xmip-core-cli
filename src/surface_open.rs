@@ -40,8 +40,10 @@ pub fn beside() -> PathBuf {
 #[must_use]
 pub fn folder(executable: &Path) -> PathBuf {
     #[cfg(unix)]
-    let executable =
-        &std::fs::canonicalize(executable).unwrap_or_else(|_| executable.to_path_buf());
+    let canonical = std::fs::canonicalize(executable);
+    // A link that cannot be followed leaves the path as it was named.
+    #[cfg(unix)]
+    let executable = canonical.as_deref().unwrap_or(executable);
 
     executable.parent().map_or_default(Path::to_path_buf)
 }
@@ -87,10 +89,9 @@ pub fn audit_directory(document: &Document) -> Option<PathBuf> {
 /// What this process is for, as its document says: `test` or `runtime`,
 /// `runtime` where it says nothing.
 #[must_use]
-pub fn purpose(document: &Document) -> String {
+pub fn purpose(document: &Document) -> &str {
     document
         .value("Purpose")
         .filter(|word| !word.trim().is_empty())
         .unwrap_or("runtime")
-        .to_string()
 }

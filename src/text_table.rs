@@ -1,26 +1,41 @@
 //! Rows as a person reads them: each column as wide as its widest cell, two
 //! spaces between, the last cell as it is and nothing trailing.
 
+use std::fmt;
 use std::io::Write;
 
-/// Write `rows`, each line opening with `indent`; nothing for none.
-pub fn write(output: &mut dyn Write, indent: &str, rows: &[Vec<String>]) {
+/// Write `rows`, each line opening with `indent`; nothing for none. A row is
+/// any run of cells, an array or a `Vec`, and a cell any text, borrowed or
+/// owned; each line is put together in one buffer kept for every row.
+pub fn write<R, S>(output: &mut dyn Write, indent: &str, rows: &[R])
+where
+    R: AsRef<[S]>,
+    S: AsRef<str>,
+{
     let Some(first) = rows.first() else {
         return;
     };
 
-    let widths: Vec<usize> = (0..first.len())
+    let widths: Vec<usize> = (0..first.as_ref().len())
         .map(|column| {
             rows.iter()
-                .map(|row| row.get(column).map_or(0, |cell| width(cell)))
+                .map(|row| {
+                    row.as_ref()
+                        .get(column)
+                        .map_or(0, |cell| width(cell.as_ref()))
+                })
                 .max()
                 .unwrap_or(0)
         })
         .collect();
 
+    let mut line = String::new();
     for row in rows {
-        let mut line = String::from(indent);
+        let row = row.as_ref();
+        line.clear();
+        line.push_str(indent);
         for (column, cell) in row.iter().enumerate() {
+            let cell = cell.as_ref();
             if column > 0 {
                 line.push_str("  ");
             }
@@ -45,19 +60,24 @@ pub fn width(cell: &str) -> usize {
 }
 
 /// `text` padded with spaces to `width` UTF-16 units on its right, as
-/// .NET's `{text,-width}` pads it.
+/// .NET's `{text,-width}` pads it, written as it is formatted.
 #[must_use]
-pub fn left(text: &str, width: usize) -> String {
-    let pad = width.saturating_sub(self::width(text));
-    format!("{text}{}", " ".repeat(pad))
+pub const fn left(text: &str, width: usize) -> Left<'_> {
+    Left { text, width }
 }
 
-/// `text` padded with spaces to `width` UTF-16 units on its left, as
-/// .NET's `{text,width}` pads it.
-#[must_use]
-pub fn right(text: &str, width: usize) -> String {
-    let pad = width.saturating_sub(self::width(text));
-    format!("{}{text}", " ".repeat(pad))
+/// Text padded on its right to a width, as [`left`] says.
+#[derive(Clone, Copy, Debug)]
+pub struct Left<'a> {
+    text: &'a str,
+    width: usize,
+}
+
+impl fmt::Display for Left<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let pad = self.width.saturating_sub(width(self.text));
+        write!(f, "{}{:pad$}", self.text, "")
+    }
 }
 
 #[cfg(test)]
@@ -66,10 +86,7 @@ mod tests {
 
     #[test]
     fn columns_are_as_wide_as_their_widest_and_the_last_trails_nothing() {
-        let rows = vec![
-            vec!["a".to_string(), "bb".to_string(), "c".to_string()],
-            vec!["aaa".to_string(), "b".to_string(), String::new()],
-        ];
+        let rows = [["a", "bb", "c"], ["aaa", "b", ""]];
         let mut out = Vec::new();
 
         write(&mut out, "  ", &rows);
@@ -78,7 +95,7 @@ mod tests {
             String::from_utf8(out).expect("UTF-8"),
             "  a    bb  c\n  aaa  b\n"
         );
-        assert_eq!(left("ab", 4), "ab  ");
-        assert_eq!(right("ab", 4), "  ab");
+        assert_eq!(left("ab", 4).to_string(), "ab  ");
+        assert_eq!(left("😀", 3).to_string(), "😀 ");
     }
 }

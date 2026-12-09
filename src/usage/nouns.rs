@@ -1,7 +1,7 @@
 /// Each list of objects an operator acts on, and `--act`, `--yes` and the
 /// preview: an action of the type of the objects listed (ADR-0052,
 /// amendment 2026-12-09).
-pub const USAGE: &str = r#"subscriptions lists the Subscriptions the cluster's nodes route by
+pub(crate) const USAGE: &str = r#"subscriptions lists the Subscriptions the cluster's nodes route by
 (ADR-0013, amendment 2026-09-30). A Subscription picks a published
 Message up and opens a Journey: its name, the cluster and the node that
 routes by it, its filter, where it leads, its state, what it picked up

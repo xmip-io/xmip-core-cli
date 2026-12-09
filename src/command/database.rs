@@ -5,11 +5,13 @@
 //! `operate::database`'s, over Xmip Storage's schema; only the rendering is
 //! here.
 
+use std::fmt::Display;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use operate::database::{self, Upgrade};
 
+use crate::command;
 use crate::invocation::Invocation;
 use crate::invocation::database_arguments::DatabaseAsk;
 use crate::json::Json;
@@ -17,14 +19,20 @@ use crate::say;
 
 /// Answer the line's `database`.
 pub fn run(invocation: &Invocation, output: &mut dyn Write, error: &mut dyn Write) -> i32 {
-    let asked = invocation.database.clone().unwrap_or_else(|| DatabaseAsk {
-        server: invocation.argument.clone(),
-        from: 0,
-        to: 0,
-        out: None,
-    });
+    let unasked;
+    let asked = if let Some(asked) = &invocation.database {
+        asked
+    } else {
+        unasked = DatabaseAsk {
+            server: invocation.argument.clone(),
+            from: 0,
+            to: 0,
+            out: None,
+        };
+        &unasked
+    };
 
-    answer(&asked, invocation.json, output, error)
+    answer(asked, invocation.json, output, error)
 }
 
 /// Answer `asked`: exit 0 with the scripts, 1 where the upgrade or its
@@ -35,29 +43,17 @@ pub fn answer(
     output: &mut dyn Write,
     error: &mut dyn Write,
 ) -> i32 {
-    let upgrade = database::upgrade(&asked.server, asked.from, asked.to);
-    let written = match (&upgrade, &asked.out) {
-        (Ok(upgrade), Some(folder)) => Some(database::write(upgrade, &full(folder))),
-        _ => None,
+    let upgrade = match database::upgrade(&asked.server, asked.from, asked.to) {
+        Ok(upgrade) => upgrade,
+        Err(refused) => return refuse(&refused, json, error),
     };
-
-    let refused = match (&upgrade, &written) {
-        (Err(refused), _) | (Ok(_), Some(Err(refused))) => Some(refused.clone()),
-        _ => None,
+    let written = match &asked.out {
+        Some(folder) => match database::write(&upgrade, &command::full(folder)) {
+            Ok(paths) => Some(paths),
+            Err(refused) => return refuse(&refused, json, error),
+        },
+        None => None,
     };
-    let (Ok(upgrade), None) = (upgrade, refused.as_ref()) else {
-        let refused = refused.unwrap_or_default();
-        say(
-            error,
-            &if json {
-                Json::document(|json| json.string("refused", &refused))
-            } else {
-                refused
-            },
-        );
-        return 1;
-    };
-    let written = written.and_then(Result::ok);
 
     if json {
         say(
@@ -68,15 +64,19 @@ pub fn answer(
     }
 
     for (at, (name, text)) in upgrade.scripts.iter().enumerate() {
-        say(
-            output,
-            &match &written {
-                None => format!("-- {name}\n{text}"),
-                Some(paths) => format!("Wrote {}", paths[at].display()),
-            },
-        );
+        match &written {
+            None => say(output, &format_args!("-- {name}\n{text}")),
+            Some(paths) => say(output, &format_args!("Wrote {}", paths[at].display())),
+        }
     }
     0
+}
+
+// Why the upgrade or its writing was refused, on the error writer: its
+// words, or a document saying them. Exit 1.
+fn refuse(refused: &impl Display, json: bool, error: &mut dyn Write) -> i32 {
+    crate::refuse(error, refused, json);
+    1
 }
 
 fn document(json: &mut Json, server: &str, upgrade: &Upgrade, written: Option<&[PathBuf]>) {
@@ -88,13 +88,9 @@ fn document(json: &mut Json, server: &str, upgrade: &Upgrade, written: Option<&[
                 json.string("name", name);
                 match written {
                     None => json.string("text", text),
-                    Some(paths) => json.string("written", &paths[at].display().to_string()),
+                    Some(paths) => json.string("written", &paths[at].display()),
                 }
             });
         }
     });
-}
-
-fn full(path: &str) -> PathBuf {
-    std::path::absolute(Path::new(path)).unwrap_or_else(|_| PathBuf::from(path))
 }

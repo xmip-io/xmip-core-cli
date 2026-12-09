@@ -17,6 +17,9 @@ pub mod scope;
 pub mod status;
 pub mod validate;
 
+use std::fmt::{self, Display};
+use std::path::PathBuf;
+
 /// One command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -137,4 +140,29 @@ impl Command {
                 | Self::Secret
         )
     }
+}
+
+/// `path` made absolute against the working folder, as a command says what
+/// it read or wrote; as the line named it where it cannot be made so.
+#[must_use]
+pub(crate) fn full(path: &str) -> PathBuf {
+    std::path::absolute(path).unwrap_or_else(|_| PathBuf::from(path))
+}
+
+/// `items` with `between` between each, as a sentence names them, written
+/// as it is formatted rather than joined into a `String` first.
+pub(crate) fn joined<I>(items: I, between: &str) -> impl Display
+where
+    I: IntoIterator + Clone,
+    I::Item: Display,
+{
+    fmt::from_fn(move |f| {
+        for (at, item) in items.clone().into_iter().enumerate() {
+            if at > 0 {
+                f.write_str(between)?;
+            }
+            item.fmt(f)?;
+        }
+        Ok(())
+    })
 }

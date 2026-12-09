@@ -36,6 +36,10 @@ struct Served {
     _audit: Folder,
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a listener the test cannot serve on fails the test"
+)]
 fn serve(gathers: bool) -> Served {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let endpoint = format!(
@@ -45,7 +49,7 @@ fn serve(gathers: bool) -> Served {
     );
     let directory = Folder::new("cli-gathered");
     let audit = ProgramAudit::new("gathered-cli-test", Some(FileSink::new(&*directory)));
-    let me = running_as().expect("this process's account");
+    let me = running_as().expect("this process's account should be read");
     let none: &[String] = &[];
     let grants = Grants::listed([std::slice::from_ref(&me), none, none]);
     let own = Arc::new(Board::default());
@@ -57,7 +61,7 @@ fn serve(gathers: bool) -> Served {
         &audit,
         Arc::new(xcore::SystemClock),
     )
-    .expect("it serves");
+    .expect("the listener should serve");
     let cluster = test_cluster();
 
     own.post(publication(
@@ -105,17 +109,22 @@ fn record(scope: &str, state: &str) -> String {
 }
 
 // The surface the executable opens for a health line stating these.
+#[expect(
+    clippy::expect_used,
+    reason = "a line the test wrote that does not parse or open fails the test"
+)]
 fn opened(stated: &[&str]) -> Surface {
-    let mut line = vec!["health".to_string(), test_cluster().scope()];
-    line.extend(stated.iter().map(ToString::to_string));
-    let invocation = Invocation::parse(&line).expect("the line parses");
-    surface_open::open(&invocation).expect("the surface answers")
+    let scope = test_cluster().scope();
+    let mut line = vec!["health", scope.as_str()];
+    line.extend_from_slice(stated);
+    let invocation = Invocation::parse(&line).expect("the line should parse");
+    surface_open::open(&invocation).expect("the surface should answer")
 }
 
 fn run(surface: &Surface, scope: &str, json: bool) -> (i32, String) {
     let mut output = Vec::new();
     let exit = health::run(surface.as_ref(), scope, json, &mut output, &mut Vec::new());
-    (exit, String::from_utf8(output).expect("UTF-8"))
+    (exit, String::from_utf8_lossy_owned(output))
 }
 
 #[test]

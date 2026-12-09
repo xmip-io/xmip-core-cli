@@ -17,6 +17,9 @@
 //! failed in the queues selected, or, with `--instance`, on the one Journey
 //! that failed it (ADR-0052, amendment 2026-12-09).
 
+use std::borrow::Cow;
+use std::fmt::{self, Display};
+
 use action::ActionId;
 use observe::{WorkProcessInstance, WorkProcessInstances};
 use operate::surface::OperatorSurface;
@@ -25,13 +28,20 @@ use operate::surface::instance_heading::InstanceHeading;
 use operate::surface::instance_query::{InstanceQuery, duration_nanos};
 use operate::surface::scope_tree;
 
+use crate::command::joined;
+use crate::command::noun;
 use crate::command::noun::acting::{self, Selected};
-use crate::command::noun::{self, count};
 use crate::invocation::NounAsk;
 use crate::json::Json;
 use crate::run::Writers;
+use crate::say;
 use crate::text_table;
 use crate::time;
+
+mod document;
+
+pub use document::document;
+use document::instance;
 
 /// The columns a person reads of an Instance.
 const HEADINGS: [&str; 10] = [
@@ -73,11 +83,13 @@ pub fn over(
 ) -> i32 {
     let lists = surface.work_process_instances();
     let (asking, now) = (query(asked), observe::now_unix_nanos());
-    let ordered = match asking.ordered(&lists, now) {
-        Ok(ordered) => ordered,
+    let (ordered, chosen) = match asking
+        .ordered(&lists, now)
+        .and_then(|ordered| asking.apply(&lists, now).map(|chosen| (ordered, chosen)))
+    {
+        Ok(both) => both,
         Err(refused) => return noun::refused(&refused, json, to.error),
     };
-    let chosen = asking.apply(&lists, now).unwrap_or_default();
     let instance = asked.selectors.instance.as_deref();
     if let Some(action) = act {
         return acted(surface, (&chosen, instance), action, (who, yes, json), to);
@@ -87,18 +99,19 @@ pub fn over(
         return opened(&chosen, id, (json, now), to);
     }
     if json {
-        crate::say(to.output, &document(&source, &chosen, now));
+        say(to.output, &document(&source, &chosen, now));
         return 0;
     }
     if chosen.is_empty() {
-        crate::say(
+        say(
             to.output,
-            &format!("No Work Process runs at or beneath where it was asked — {source}"),
+            &format_args!("No Work Process runs at or beneath where it was asked — {source}"),
         );
         return 0;
     }
     if !ordered.is_empty() {
-        let mut rows = vec![HEADINGS.map(String::from).to_vec()];
+        let mut rows = Vec::with_capacity(ordered.len() + 1);
+        rows.push(HEADINGS.map(Cow::Borrowed));
         rows.extend(ordered.iter().map(|&(list, one)| {
             let list = &lists[list];
             row(list, &list.instances[one], now)
@@ -155,9 +168,9 @@ fn find<'a>(
 
 /// No Instance `id` is listed: refused, exit 1.
 fn unfound(id: &str, to: &mut Writers<'_>) -> i32 {
-    crate::say(
+    say(
         to.error,
-        &format!("REFUSED: no Instance {id} is among the Instances listed here."),
+        &format_args!("REFUSED: no Instance {id} is among the Instances listed here."),
     );
     1
 }
@@ -165,9 +178,9 @@ fn unfound(id: &str, to: &mut Writers<'_>) -> i32 {
 /// One Work Process's count of Instances, and the Messages that failed in
 /// its queue.
 fn queued(list: &WorkProcessInstances, to: &mut Writers<'_>) {
-    crate::say(
+    say(
         to.output,
-        &format!(
+        &format_args!(
             "{} Work Process {}: {} Instance(s), {} failed in its queue",
             list.node,
             list.work_process,
@@ -176,18 +189,18 @@ fn queued(list: &WorkProcessInstances, to: &mut Writers<'_>) {
         ),
     );
     for failed in &list.failed {
-        crate::say(
+        say(
             to.output,
-            &format!(
+            &format_args!(
                 "  FAILED  {}  place {}  {}",
                 failed.journey, failed.sequence, failed.reason
             ),
         );
     }
     if let Some(first) = list.failed.first() {
-        crate::say(
+        say(
             to.output,
-            &format!(
+            &format_args!(
                 "  resume or dismiss: xmip message {} --location {} --act resume|dismiss",
                 first.journey, list.node
             ),
@@ -195,29 +208,35 @@ fn queued(list: &WorkProcessInstances, to: &mut Writers<'_>) {
     }
 }
 
-fn row(list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) -> Vec<String> {
-    vec![
-        InstanceHeading::work_process(list, one).shown,
-        scope_tree::node(&list.node).to_string(),
-        one.state.clone(),
-        time::to_the_second(one.started_unix_nanos),
-        english::lasted(duration_nanos(one, now)),
-        one.waits_for.clone(),
-        one.until_unix_nanos
-            .map_or_else(String::new, time::round_trip),
-        pairs(&one.correlations),
-        pairs(&one.values),
-        one.turns.to_string(),
+// One Instance as a row: what it holds is borrowed, what is worded is
+// owned, as a cell is measured before it is written.
+fn row<'a>(
+    list: &'a WorkProcessInstances,
+    one: &'a WorkProcessInstance,
+    now: i64,
+) -> [Cow<'a, str>; 10] {
+    [
+        Cow::Owned(InstanceHeading::work_process(list, one).shown),
+        Cow::Borrowed(scope_tree::node(&list.node)),
+        Cow::Borrowed(one.state.as_str()),
+        Cow::Owned(time::to_the_second(one.started_unix_nanos).to_string()),
+        Cow::Owned(english::lasted(duration_nanos(one, now))),
+        Cow::Borrowed(one.waits_for.as_str()),
+        one.until_unix_nanos.map_or(Cow::Borrowed(""), |due| {
+            Cow::Owned(time::round_trip(due).to_string())
+        }),
+        Cow::Owned(pairs(&one.correlations).to_string()),
+        Cow::Owned(pairs(&one.values).to_string()),
+        Cow::Owned(one.turns.to_string()),
     ]
 }
 
 /// Name and value pairs as one cell: `name value, name value`.
-fn pairs(pairs: &[[String; 2]]) -> String {
-    pairs
+fn pairs(pairs: &[[String; 2]]) -> impl Display + '_ {
+    let each = pairs
         .iter()
-        .map(|[name, value]| format!("{name} {value}"))
-        .collect::<Vec<_>>()
-        .join(", ")
+        .map(|[name, value]| fmt::from_fn(move |f| write!(f, "{name} {value}")));
+    joined(each, ", ")
 }
 
 /// The Instance `id` among `chosen`, opened, or refused where none is.
@@ -236,151 +255,82 @@ fn opened(
             json.string("work_process", &list.work_process);
             json.object("instance", |json| instance(json, list, one, now));
         });
-        crate::say(to.output, &text);
+        say(to.output, &text);
         return 0;
     }
-    let say = |to: &mut Writers<'_>, line: String| crate::say(to.output, &line);
+    let output = &mut *to.output;
     // A text surface has no tooltip: what each part of the heading is,
     // beside it.
     let heading = InstanceHeading::work_process(list, one);
     say(
-        to,
-        format!("{} on {}: {}", heading.shown, list.node, one.state),
+        output,
+        &format_args!("{} on {}: {}", heading.shown, list.node, one.state),
     );
-    say(to, format!("  ({})", heading.title));
+    say(output, &format_args!("  ({})", heading.title));
     say(
-        to,
-        format!(
+        output,
+        &format_args!(
             "  started {}, ran {}",
             time::round_trip(one.started_unix_nanos),
             english::lasted(duration_nanos(one, now))
         ),
     );
     if !one.waits_for.is_empty() {
-        let until = one.until_unix_nanos.map_or_else(String::new, |due| {
-            format!(" until {}", time::round_trip(due))
+        let until = fmt::from_fn(|f| match one.until_unix_nanos {
+            Some(due) => write!(f, " until {}", time::round_trip(due)),
+            None => Ok(()),
         });
-        say(to, format!("  waits for a {}{until}", one.waits_for));
+        say(
+            output,
+            &format_args!("  waits for a {}{until}", one.waits_for),
+        );
     }
     if !one.code.is_empty() {
-        say(to, format!("  threw {}: {}", one.code, one.reason));
         say(
-            to,
-            format!(
+            output,
+            &format_args!("  threw {}: {}", one.code, one.reason),
+        );
+        say(
+            output,
+            &format_args!(
                 "  resume or dismiss: xmip message {} --location {} --act resume|dismiss",
                 one.failed_by, list.node
             ),
         );
     }
     say(
-        to,
-        format!("  correlation: {}", or_none(&pairs(&one.correlations))),
+        output,
+        &format_args!("  correlation: {}", or_none(&one.correlations)),
     );
-    say(to, format!("  values: {}", or_none(&pairs(&one.values))));
-    say(to, format!("  turns: {}", one.turns));
-    say(to, "  history:".to_string());
+    say(output, &format_args!("  values: {}", or_none(&one.values)));
+    say(output, &format_args!("  turns: {}", one.turns));
+    say(output, "  history:");
     if one.earlier > 0 {
-        say(to, format!("    ({} earlier)", one.earlier));
+        say(output, &format_args!("    ({} earlier)", one.earlier));
     }
-    let rows: Vec<Vec<String>> = one
+    let rows: Vec<[Cow<'_, str>; 4]> = one
         .history
         .iter()
         .map(|entry| {
-            vec![
-                time::round_trip(entry.at_unix_nanos),
-                entry.what.clone(),
-                entry.message.clone(),
-                entry.journey.clone(),
+            [
+                Cow::Owned(time::round_trip(entry.at_unix_nanos).to_string()),
+                Cow::Borrowed(entry.what.as_str()),
+                Cow::Borrowed(entry.message.as_str()),
+                Cow::Borrowed(entry.journey.as_str()),
             ]
         })
         .collect();
-    text_table::write(to.output, "    ", &rows);
+    text_table::write(output, "    ", &rows);
     0
 }
 
-fn or_none(text: &str) -> &str {
-    if text.is_empty() { "none" } else { text }
-}
-
-/// The lists as one document, in the shape `xmip_operate.h` section 29
-/// writes them, how long each ran counted to `now` where it still runs.
-#[must_use]
-pub fn document(source: &str, chosen: &[WorkProcessInstances], now: i64) -> String {
-    Json::document(|json| {
-        json.string("source", source);
-        json.number("matched", count(chosen.len()));
-        json.array("work_process_instances", |json| {
-            for list in chosen {
-                json.object_value(|json| {
-                    json.string("node", &list.node);
-                    json.string("work_process", &list.work_process);
-                    json.number("failed_count", list.failed_count);
-                    json.array("failed", |json| {
-                        for failed in &list.failed {
-                            json.object_value(|json| {
-                                json.string("journey", &failed.journey);
-                                json.number("sequence", failed.sequence);
-                                json.string("reason", &failed.reason);
-                            });
-                        }
-                    });
-                    json.array("instances", |json| {
-                        for one in &list.instances {
-                            json.object_value(|json| instance(json, list, one, now));
-                        }
-                    });
-                });
-            }
-        });
+// The pairs as one line, or `none` where there are none.
+fn or_none(given: &[[String; 2]]) -> impl Display + '_ {
+    fmt::from_fn(move |f| {
+        if given.is_empty() {
+            f.write_str("none")
+        } else {
+            pairs(given).fmt(f)
+        }
     })
-}
-
-/// One Instance's members, `one` of `list`.
-fn instance(json: &mut Json, list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) {
-    let heading = InstanceHeading::work_process(list, one);
-    let ran = duration_nanos(one, now);
-    json.string("instance", &one.instance);
-    json.string("heading", &heading.shown);
-    json.string("heading_title", &heading.title);
-    json.string("state", &one.state);
-    json.string("waits_for", &one.waits_for);
-    match one.until_unix_nanos {
-        Some(due) => json.moment("until", &time::document(due)),
-        None => json.null("until"),
-    }
-    pairs_of(json, "correlations", &one.correlations);
-    json.string("code", &one.code);
-    json.string("reason", &one.reason);
-    json.string("failed_by", &one.failed_by);
-    pairs_of(json, "values", &one.values);
-    json.array("history", |json| {
-        for entry in &one.history {
-            json.object_value(|json| {
-                json.moment("at", &time::document(entry.at_unix_nanos));
-                json.string("what", &entry.what);
-                json.string("message", &entry.message);
-                json.string("journey", &entry.journey);
-            });
-        }
-    });
-    json.number("earlier", one.earlier);
-    json.number("turns", one.turns);
-    json.moment("started", &time::document(one.started_unix_nanos));
-    match one.stopped_unix_nanos {
-        Some(stopped) => json.moment("stopped", &time::document(stopped)),
-        None => json.null("stopped"),
-    }
-    json.number("duration_nanos", ran);
-    json.string("duration", &english::lasted(ran));
-}
-
-fn pairs_of(json: &mut Json, name: &str, pairs: &[[String; 2]]) {
-    json.array(name, |json| {
-        for [key, value] in pairs {
-            json.object_value(|json| {
-                json.string("name", key);
-                json.string("value", value);
-            });
-        }
-    });
 }

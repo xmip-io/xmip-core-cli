@@ -15,6 +15,7 @@ use std::path::Path;
 use abi::status_meaning;
 use operate::surface::configuration_verdict::ConfigurationVerdict;
 
+use crate::command::status::Named;
 use crate::json::Json;
 use crate::say;
 
@@ -22,7 +23,7 @@ use crate::say;
 /// cannot be read or is not valid.
 pub fn run(path: &str, json: bool, output: &mut dyn Write, error: &mut dyn Write) -> i32 {
     if !Path::new(path).is_file() {
-        say(error, &format!("No file at {path}."));
+        say(error, &format_args!("No file at {path}."));
         return 2;
     }
 
@@ -35,7 +36,7 @@ pub fn run(path: &str, json: bool, output: &mut dyn Write, error: &mut dyn Write
             error,
         ),
         Err(failure) => {
-            say(error, &format!("{path}: {failure}"));
+            say(error, &format_args!("{path}: {failure}"));
             1
         }
     }
@@ -57,7 +58,7 @@ pub fn verdict(
             &Json::document(|json| {
                 json.string("path", &verdict.path);
                 json.boolean("valid", verdict.ok());
-                json.string("status", &named(verdict.status));
+                json.string("status", &Named(verdict.status));
                 json.string("meaning", status_meaning::explain(verdict.status));
                 json.array("problems", |json| {
                     for problem in &verdict.problems {
@@ -75,9 +76,4 @@ pub fn verdict(
         say(error, &verdict.said);
     }
     exit
-}
-
-// A status by its header name, or its number where the header names none.
-fn named(code: i32) -> String {
-    status_meaning::name(code).map_or_else(|| code.to_string(), str::to_string)
 }

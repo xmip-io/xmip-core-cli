@@ -1,5 +1,5 @@
 /// Which surface is read, and how the node a line names is reached.
-pub const USAGE: &str = r"One invocation reads one cluster. Two rolls are two clusters, each
+pub(crate) const USAGE: &str = r"One invocation reads one cluster. Two rolls are two clusters, each
 publishing its own snapshot, and a rollup or a sum over both would be
 at a scope in neither tree — so --snapshot names which one, and the
 web monitor is where an operator moves between them.

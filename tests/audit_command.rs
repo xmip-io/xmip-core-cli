@@ -3,6 +3,7 @@
 //! whole and each writer's chain. How the line reads as the query's words
 //! is `invocation.rs`'s.
 
+use std::assert_matches;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -18,8 +19,9 @@ use xmip_core_cli::command_audit::{self, PROGRAM};
 use xmip_core_cli::invocation::Invocation;
 use xmip_core_cli::invocation::audit_arguments::AuditAsk;
 
+// The line parsed, or the words its refusal says.
 fn parsed(words: &[&str]) -> Result<Invocation, String> {
-    Invocation::parse(&words.iter().map(ToString::to_string).collect::<Vec<_>>())
+    Invocation::parse(words).map_err(|refused| refused.to_string())
 }
 
 // Two records, written as any program writes them: a start, and a stop
@@ -28,7 +30,7 @@ fn written() -> Folder {
     let directory = Folder::new("cli-audit-read");
     let audit = audit(&directory);
 
-    assert!(matches!(
+    assert_matches!(
         audit.record(
             "start",
             ExecutionPhase::Begin,
@@ -37,16 +39,17 @@ fn written() -> Folder {
             BTreeMap::new()
         ),
         Ok(AuditOutcome::Persisted)
-    ));
-    audit
-        .record(
+    );
+    assert_matches!(
+        audit.record(
             "stop",
             ExecutionPhase::Finished,
             Severity::Warning,
             Some("stopped"),
             BTreeMap::from([("tested".to_string(), "yes".to_string())]),
-        )
-        .expect("kept");
+        ),
+        Ok(_)
+    );
 
     directory
 }
@@ -62,8 +65,8 @@ fn read(directory: &Path, ask: &AuditAsk, json: bool) -> (i32, String, String) {
 
     (
         exit,
-        String::from_utf8(output).expect("UTF-8"),
-        String::from_utf8(error).expect("UTF-8"),
+        String::from_utf8_lossy_owned(output),
+        String::from_utf8_lossy_owned(error),
     )
 }
 

@@ -15,7 +15,7 @@ use serde_json::Value;
 use xmip_core_cli::command::scope;
 
 fn text(output: Vec<u8>) -> String {
-    String::from_utf8(output).expect("UTF-8")
+    String::from_utf8_lossy_owned(output)
 }
 
 fn listed(surface: &FakeSurface, at: &str, json: bool) -> (i32, String) {

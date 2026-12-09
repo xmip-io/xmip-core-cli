@@ -1,6 +1,6 @@
 /// Every command and option, how a scope is written, and the commands that
 /// make and read: audit, certificate and database.
-pub const USAGE: &str = r#"xmip — the Xmip command line
+pub(crate) const USAGE: &str = r#"xmip — the Xmip command line
 
   xmip abi                  the two boundaries this build speaks
   xmip status <code>        what a status code means

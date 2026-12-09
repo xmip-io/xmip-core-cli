@@ -32,8 +32,14 @@ fn scratch(name: &str) -> Folder {
     Folder::new(&format!("cli-mcp-{name}"))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "an answer the test made to be refused that carries no code fails the test"
+)]
 fn error_code(answer: &Value) -> i64 {
-    answer["error"]["code"].as_i64().expect("an error")
+    answer["error"]["code"]
+        .as_i64()
+        .expect("the answer should carry an error code")
 }
 
 // The session a client holds: every method once, a notification, an act
@@ -81,7 +87,7 @@ fn a_session_reads_the_scope_tree_and_answers_by_the_commands() {
     ];
     let directory = scratch("session");
     let audit = ProgramAudit::new(PROGRAM, FileSink::stated(Some(&*directory)));
-    let session = Invocation::parse(&["mcp".to_string()]).expect("mcp");
+    let session = Invocation::parse(&["mcp"]).expect("mcp");
     let open = |_: &Invocation| -> Result<Surface, String> {
         Ok(Box::new(FakeSurface::new(records.clone())))
     };
@@ -198,12 +204,12 @@ fn a_session_reads_the_scope_tree_and_answers_by_the_commands() {
 fn a_line_that_acts_is_refused_whatever_reaches_it() {
     let directory = scratch("acts");
     let audit = ProgramAudit::new(PROGRAM, FileSink::stated(Some(&*directory)));
-    let session = Invocation::parse(&["mcp".to_string()]).expect("mcp");
+    let session = Invocation::parse(&["mcp"]).expect("mcp");
     let open =
         |_: &Invocation| -> Result<Surface, String> { Err("no surface in this test".into()) };
     let server = McpServer::new(&session, &audit, &open);
     let node = test_cluster().node_scope(0);
-    let line: Vec<String> = [
+    let line = [
         "dead-messages",
         "--location",
         &node,
@@ -211,10 +217,7 @@ fn a_line_that_acts_is_refused_whatever_reaches_it() {
         "m",
         "--act",
         "replay",
-    ]
-    .iter()
-    .map(ToString::to_string)
-    .collect();
+    ];
 
     let (exit, output, error) = server.answered(&line);
 

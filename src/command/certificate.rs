@@ -12,26 +12,65 @@
 mod answer;
 mod authority_act;
 
+use std::error::Error;
+use std::fmt::{self, Display};
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use operate::{authority, certificate};
+use operate::{Refusal, authority, certificate};
+use provision::ProvisionError;
 use serde_json::{Value, json};
 
+use crate::command::full;
 use crate::invocation::Invocation;
 use crate::invocation::certificate_arguments::CertificateAsk;
 use answer::Answer;
 
+/// Why the authority or the runtime did not do a certificate act, said
+/// after `REFUSED: ` in its own words.
+#[derive(Debug)]
+enum Refused {
+    /// The cluster's authority refused the act.
+    Authority(Refusal),
+    /// The runtime made no key, request or certificate.
+    Provision(ProvisionError),
+}
+
+impl Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("REFUSED: ")?;
+        match self {
+            Self::Authority(refused) => Display::fmt(refused, f),
+            Self::Provision(refused) => Display::fmt(refused, f),
+        }
+    }
+}
+
+impl Error for Refused {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Authority(refused) => Some(refused),
+            Self::Provision(refused) => Some(refused),
+        }
+    }
+}
+
 /// Answer the line's `certificate`.
 pub fn run(invocation: &Invocation, output: &mut dyn Write, error: &mut dyn Write) -> i32 {
-    let asked = invocation.certificate.clone().unwrap_or_default();
+    let unasked;
+    let asked = if let Some(asked) = &invocation.certificate {
+        asked
+    } else {
+        unasked = CertificateAsk::default();
+        &unasked
+    };
     let mut answer = Answer {
         json: invocation.json,
         output,
         error,
     };
 
-    act(&asked, &invocation.argument, &mut answer)
+    act(asked, &invocation.argument, &mut answer)
 }
 
 /// The one act `asked` names, on the file `request` the line names.
@@ -55,7 +94,9 @@ fn act(asked: &CertificateAsk, request: &str, answer: &mut Answer<'_>) -> i32 {
         let folder = at(asked.out.as_deref().unwrap_or("."));
         if asked.authority.is_none() {
             let arguments = json!({ "node": node, "names": names, "folder": folder });
-            return authority_act::requested(&asked_of("request", &arguments), node, answer);
+            return asked_of("request", &arguments, answer, |it, answer| {
+                authority_act::requested(it, node, answer)
+            });
         }
         let cluster = asked.cluster.as_deref().unwrap_or_default();
         return issued(&authority, cluster, node, &names, &folder, answer);
@@ -80,8 +121,9 @@ fn act(asked: &CertificateAsk, request: &str, answer: &mut Answer<'_>) -> i32 {
         if let Some(written) = &written {
             arguments["out"] = json!(written);
         }
-        let asked = asked_of("sign", &arguments);
-        return authority_act::signed(&asked, (&request, written.as_deref()), answer);
+        return asked_of("sign", &arguments, answer, |it, answer| {
+            authority_act::signed(it, (&request, written.as_deref()), answer)
+        });
     }
 
     let mut arguments = json!({
@@ -95,7 +137,9 @@ fn act(asked: &CertificateAsk, request: &str, answer: &mut Answer<'_>) -> i32 {
     {
         arguments["publish"] = json!(publish);
     }
-    authority_act::inspected(&asked_of("set-up", &arguments), answer, "Set up")
+    asked_of("set-up", &arguments, answer, |it, answer| {
+        authority_act::inspected(it, answer, "Set up")
+    })
 }
 
 // An act on what the authority keeps — inspected, revoked, exported, backed
@@ -111,46 +155,59 @@ fn kept(
     if let Some(inspected) = &asked.inspect {
         let path = full(inspected);
         return Some(if path.is_file() {
-            authority_act::read(
-                &asked_of("read", &json!({ "certificate": shown(&path) })),
-                answer,
-            )
+            let arguments = json!({ "certificate": shown(&path) });
+            asked_of("read", &arguments, answer, authority_act::read)
         } else {
-            let state = asked_of("inspect", &json!({ "authority": shown(&path) }));
-            authority_act::inspected(&state, answer, "Inspected")
+            let arguments = json!({ "authority": shown(&path) });
+            asked_of("inspect", &arguments, answer, |it, answer| {
+                authority_act::inspected(it, answer, "Inspected")
+            })
         });
     }
     let authority = shown(authority);
     if let Some(serial) = &asked.revoke {
         let reason = asked.reason.as_deref().unwrap_or("unspecified");
         let arguments = json!({ "authority": authority, "serial": serial, "reason": reason });
-        return Some(authority_act::revoked(
-            &asked_of("revoke", &arguments),
+        return Some(asked_of(
+            "revoke",
+            &arguments,
             answer,
+            authority_act::revoked,
         ));
     }
     if let Some(path) = &asked.export {
         let format = asked.format.as_deref().unwrap_or("pem");
         let path = at(path);
         let arguments = json!({ "authority": authority, "path": path, "format": format });
-        let asked = asked_of("export", &arguments);
-        return Some(authority_act::written(&asked, (&path, format), answer));
+        return Some(asked_of("export", &arguments, answer, |it, answer| {
+            authority_act::written(it, (&path, format), answer)
+        }));
     }
     if let Some(folder) = &asked.backup {
         let folder = at(folder);
         let arguments = json!({ "authority": authority, "folder": folder });
-        let asked = asked_of("back-up", &arguments);
-        return Some(authority_act::written(&asked, (&folder, "backup"), answer));
+        return Some(asked_of("back-up", &arguments, answer, |it, answer| {
+            authority_act::written(it, (&folder, "backup"), answer)
+        }));
     }
     asked.import.as_ref().map(|folder| {
         let arguments = json!({ "certificate": at(request), "folder": at(folder) });
-        authority_act::imported(&asked_of("import", &arguments), answer)
+        asked_of("import", &arguments, answer, authority_act::imported)
     })
 }
 
-// One act on the authority asked: the answer, or the refusal in words.
-fn asked_of(act: &str, arguments: &Value) -> Result<Value, String> {
-    authority::act(act, arguments).map_err(|refused| format!("REFUSED: {refused}"))
+// One act on the authority: what `said` says of its answer, or the refusal
+// in words.
+fn asked_of(
+    act: &str,
+    arguments: &Value,
+    answer: &mut Answer<'_>,
+    said: impl FnOnce(&Value, &mut Answer<'_>) -> i32,
+) -> i32 {
+    match authority::act(act, arguments) {
+        Ok(it) => said(&it, answer),
+        Err(refused) => answer.refused(&Refused::Authority(refused)),
+    }
 }
 
 // A node's fresh key and certificate from the cluster's authority, kept in
@@ -171,30 +228,24 @@ fn issued(
         Path::new(folder),
         provision::now(),
     );
-    let (certificate, key, anchors) = issued.as_ref().map_or_else(
-        |_| (String::new(), String::new(), String::new()),
-        |written| {
-            (
-                shown(&written.certificate),
-                shown(&written.key),
-                shown(&written.anchor),
-            )
-        },
+    let written = match issued {
+        Ok(written) => written,
+        Err(refused) => return answer.refused(&Refused::Provision(refused)),
+    };
+    let (certificate, key, anchors) = (
+        written.certificate.display(),
+        written.key.display(),
+        written.anchor.display(),
     );
-    let refused = issued
-        .as_ref()
-        .err()
-        .map(|refused| format!("REFUSED: {}", refused.message));
 
     answer.said(
-        refused.as_deref(),
         |json| {
             json.string("node", node);
             json.string("certificate", &certificate);
             json.string("key", &key);
             json.string("anchors", &anchors);
         },
-        &format!(
+        &format_args!(
             "Issued {node} {certificate}, {key} and {anchors}. Give the node the three as its \
              [operate] names them; the key is its alone."
         ),
@@ -204,24 +255,19 @@ fn issued(
 
 // A person's fresh key and request, made into `folder`.
 fn requested(person: &str, folder: &str, answer: &mut Answer<'_>) -> i32 {
-    let made = provision::operator::request_into(person, Path::new(folder));
-    let (key, request) = made.as_ref().map_or_else(
-        |_| (String::new(), String::new()),
-        |written| (shown(&written.key), shown(&written.request)),
-    );
-    let refused = made
-        .as_ref()
-        .err()
-        .map(|refused| format!("REFUSED: {}", refused.message));
+    let written = match provision::operator::request_into(person, Path::new(folder)) {
+        Ok(written) => written,
+        Err(refused) => return answer.refused(&Refused::Provision(refused)),
+    };
+    let (key, request) = (written.key.display(), written.request.display());
 
     answer.said(
-        refused.as_deref(),
         |json| {
             json.string("person", person);
             json.string("key", &key);
             json.string("request", &request);
         },
-        &format!(
+        &format_args!(
             "Made {key} and {request} for {person}. Keep the key; send the request to whoever \
              signs for the cluster's authority."
         ),
@@ -237,35 +283,38 @@ fn signed(
     written: Option<&Path>,
     answer: &mut Answer<'_>,
 ) -> i32 {
-    let signed = certificate::sign_request(request, configuration, written);
+    let chain = match certificate::sign_request(request, configuration, written) {
+        Ok(chain) => chain,
+        Err(refused) => return answer.refused(&refused),
+    };
 
-    if let (Ok(chain), None, false) = (&signed, &written, answer.json) {
-        let _ = answer.output.write_all(chain.as_bytes());
+    if written.is_none() && !answer.json {
+        // The chain as its file holds it, byte for byte, for a pipe to take.
+        let wrote = answer.output.write_all(chain.as_bytes());
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "the chain goes where every answer goes: a writer that fails, as a closed \
+                      pipe does, takes nothing more, and the exit is the signing's"
+        )]
+        let _ = wrote;
         return 0;
     }
 
-    let request = shown(request);
+    let request = request.display();
     let written = written.map(shown);
-    let chain = signed.as_ref().map_or("", String::as_str);
-    let sentence = format!(
-        "Signed {request}: the chain is {}.",
-        written.as_deref().unwrap_or_default()
-    );
 
     answer.said(
-        signed.as_ref().err().map(String::as_str),
         |json| {
             json.string("request", &request);
             json.string_or_null("written", written.as_deref());
-            json.string("chain", chain);
+            json.string("chain", &chain);
         },
-        &sentence,
+        &format_args!(
+            "Signed {request}: the chain is {}.",
+            written.as_deref().unwrap_or_default()
+        ),
         |_: &mut dyn Write| {},
     )
-}
-
-fn full(path: &str) -> PathBuf {
-    std::path::absolute(Path::new(path)).unwrap_or_else(|_| PathBuf::from(path))
 }
 
 fn shown(path: &Path) -> String {

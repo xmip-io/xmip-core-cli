@@ -4,13 +4,13 @@
 //! process over the console; `mcp` runs one per tool call over writers of
 //! its own (ADR-0071), so a tool and its command cannot answer differently.
 
+use std::fmt;
 use std::io::{Read, Write};
 use std::sync::atomic::AtomicBool;
 
 use operate::surface::OperatorSurface;
 use operate::surface::acted::{self, ScopeAction};
 use operate::surface::scope_selection::ScopeSelection;
-use xaudit::program_audit::ProgramAudit;
 
 use crate::command::{self, Command};
 use crate::invocation::Invocation;
@@ -27,16 +27,19 @@ pub struct Writers<'a> {
     pub stop: &'a AtomicBool,
 }
 
+impl fmt::Debug for Writers<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Writers")
+            .field("stop", &self.stop)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Answer `invocation`. `help`, and `mcp` — the MCP server's, never
 /// answered here — print the usage.
-pub fn answer(
-    invocation: &Invocation,
-    audit: &ProgramAudit,
-    open: Opener<'_>,
-    to: &mut Writers<'_>,
-) -> i32 {
+pub fn answer(invocation: &Invocation, open: Opener<'_>, to: &mut Writers<'_>) -> i32 {
     let json = invocation.json;
-    let who = acted::who(invocation.who.as_deref(), &user::name());
+    let who = acted::who(invocation.who.as_deref(), user::name());
 
     match invocation.command {
         Command::Abi => command::abi::run(json, to.output),
@@ -54,12 +57,13 @@ pub fn answer(
             },
         ),
         Command::Pause | Command::Resume => over(invocation, open, to, |surface, chosen, to| {
+            // A resume names the account the command runs as.
             let (action, who) = if invocation.command == Command::Pause {
-                (ScopeAction::Pause, who.clone())
+                (ScopeAction::Pause, who.as_str())
             } else {
-                (ScopeAction::Resume, acted::who(None, &user::name()))
+                (ScopeAction::Resume, user::name())
             };
-            command::scope::apply(surface, chosen, (action, &who), json, to.output, to.error)
+            command::scope::apply(surface, chosen, (action, who), json, to.output, to.error)
         }),
         Command::Validate => {
             command::validate::run(&invocation.argument, json, to.output, to.error)
@@ -68,7 +72,7 @@ pub fn answer(
         Command::Database => command::database::run(invocation, to.output, to.error),
         // Every Report, and one opened, each probe audited where this
         // executable's records go, and read back from there.
-        Command::Report => command::report::run(invocation, audit, to.output, to.error),
+        Command::Report => command::report::run(invocation, to.output, to.error),
         // The audit read back from where this executable's own records go.
         Command::Audit => command::audit::run(invocation, to.output, to.error),
         Command::EventSubscriptions
