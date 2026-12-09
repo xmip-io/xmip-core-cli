@@ -52,7 +52,7 @@ pub const USAGE: &str = r#"xmip — the Xmip command line
   xmip secret [name]        the secrets a node keeps, never a value; with
                             --set, set one through the node
   xmip report [name]        every Report, quick or taking longer; with
-                            --configuration, its Quest probes a configuration
+                            --configuration, opened on a configuration
   xmip mcp                  a Model Context Protocol server on stdin and
                             stdout: the read commands as its tools, the
                             scopes as its resources

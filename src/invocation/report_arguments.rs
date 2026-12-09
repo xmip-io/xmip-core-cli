@@ -77,9 +77,8 @@ pub fn ask(name: &str, asked: Option<&ReportAsk>, node: Option<&str>) -> Result<
         && (ask.parameter.is_some() || ask.row.is_some() || ask.node.is_some())
     {
         return Err(
-            "--parameter, --row and --node open a Report that presents what a Quest \
-                    probes, and its Quest probes a configuration: 'report <name> \
-                    --configuration <path>'."
+            "--parameter, --row and --node open a Report on a configuration: \
+                    'report <name> --configuration <path>'."
                 .to_string(),
         );
     }
