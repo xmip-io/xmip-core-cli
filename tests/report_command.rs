@@ -207,6 +207,64 @@ fn quest_built(listing: &Value) -> Value {
         .expect("a Quest built")
 }
 
+// The first quick entry the runtime reads itself: available, presented by
+// no other reader, and opened at its levels (ADR-0072, amendment
+// 2026-12-09).
+fn read_built(listing: &Value) -> Value {
+    let quick = listing["kinds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|kind| kind["word"] == "existing-data")
+        .map(|kind| kind["kind"].clone())
+        .expect("the kind a quick Report is");
+    entries(listing)
+        .into_iter()
+        .find(|entry| {
+            entry["kind"] == quick
+                && entry["available"] == true
+                && entry.get("read_by").is_none()
+                && entry.get("row").is_some()
+        })
+        .expect("a quick Report the runtime reads")
+}
+
+#[test]
+fn a_quick_report_the_runtime_reads_is_opened_here_and_says_it_was_read() {
+    let audit = Directory::new("read");
+    let entry = read_built(&audit.listing());
+    let cluster = configure::fixture::test_cluster();
+    let asked = ReportAsk {
+        name: text(&entry, "name").to_string(),
+        configuration: Some(cluster.path.display().to_string()),
+        parameter: None,
+        row: None,
+        node: Some(cluster.with_role("storage").name.clone()),
+    };
+
+    let (exit, said, error) = audit.run(&asked, true);
+    assert_eq!(exit, 0, "{error}");
+    let read: Value = serde_json::from_str(&said).expect("one document");
+    assert_eq!(read["done"], "read");
+    assert_eq!(read["row"], entry["row"]);
+
+    let (exit, said, _) = audit.run(&asked, false);
+    assert_eq!(exit, 0);
+    assert!(
+        said.contains(", read in ") && said.contains("nothing changed"),
+        "{said}"
+    );
+    let (exit, shown, _) = audit.run(
+        &ReportAsk {
+            name: text(&entry, "name").to_string(),
+            ..ReportAsk::default()
+        },
+        false,
+    );
+    assert_eq!(exit, 0);
+    assert!(shown.contains("xmip report "), "{shown}");
+}
+
 #[test]
 fn every_choice_is_in_the_help_and_probed_by_its_name_and_a_record_said_by_its_kind() {
     let audit = Directory::new("choices");
