@@ -93,13 +93,6 @@ impl Json {
         formatted(&mut self.out, format_args!("{}", value.into()));
     }
 
-    /// `"name":value`, a number with a fraction, as .NET's shortest
-    /// round-trip form writes it.
-    pub fn decimal(&mut self, name: &str, value: f64) {
-        self.name(name);
-        self.raw_decimal(value);
-    }
-
     /// `"name":true` or `false`.
     pub fn boolean(&mut self, name: &str, value: bool) {
         self.name(name);
@@ -126,12 +119,6 @@ impl Json {
             Some(value) => self.string(name, value),
             None => self.null(name),
         }
-    }
-
-    /// `"name":` and JSON written as it is: a document within this one.
-    pub fn raw(&mut self, name: &str, json: &str) {
-        self.name(name);
-        self.out.push_str(json);
     }
 
     /// `"name":{`, the members `body` writes, `}`.
@@ -164,14 +151,6 @@ impl Json {
         body(self);
         self.open.pop();
         self.out.push(close);
-    }
-
-    fn raw_decimal(&mut self, value: f64) {
-        if value.is_finite() && value.fract() == 0.0 && value.abs() < 1e15 {
-            formatted(&mut self.out, format_args!("{value:.0}"));
-        } else {
-            formatted(&mut self.out, format_args!("{value}"));
-        }
     }
 }
 
