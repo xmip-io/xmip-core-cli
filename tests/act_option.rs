@@ -15,6 +15,7 @@ mod noun_support;
 use std::sync::atomic::AtomicBool;
 
 use action::{SEND_PORT, SETTING, SendPortObject, SettingObject};
+use configure::fixture::test_cluster;
 use observe::{
     DeadMessage, EventSubscription, FailedMessage, PauseState, Subscription, WorkProcessInstances,
 };
@@ -27,12 +28,16 @@ use xmip_core_cli::run::Writers;
 use fake::FakeSurface;
 use noun_support::{document, line, refused, run};
 
-const NODE: &str = "xmip:///CL1/node/N1";
-const OTHER: &str = "xmip:///CL1/node/N2";
+/// The scope of the test cluster's node at `at`, by place.
+fn node_scope(at: usize) -> String {
+    let cluster = test_cluster();
+    format!("{}/node/{}", cluster.scope(), cluster.node(at).name)
+}
 
-/// A fake listing two objects of every type, on two nodes: one an action
-/// applies to and, for the paused, one it does not.
+/// A fake listing two objects of every type, on the test cluster's first
+/// two nodes: one an action applies to and, for the paused, one it does not.
 fn surface() -> FakeSurface {
+    let (first, second) = (node_scope(0), node_scope(1));
     let mut surface = FakeSurface::new(Vec::new());
     let subscription = |node: &str, name: &str, state| Subscription {
         node: node.into(),
@@ -41,8 +46,8 @@ fn surface() -> FakeSurface {
         ..Subscription::default()
     };
     surface.listed = vec![
-        subscription(NODE, "orders", PauseState::Active),
-        subscription(OTHER, "edi", PauseState::Paused),
+        subscription(&first, "orders", PauseState::Active),
+        subscription(&second, "edi", PauseState::Paused),
     ];
     let event = |node: &str, id, state| EventSubscription {
         node: node.into(),
@@ -51,21 +56,21 @@ fn surface() -> FakeSurface {
         ..EventSubscription::default()
     };
     surface.events = vec![
-        event(NODE, 1, PauseState::Active),
-        event(OTHER, 2, PauseState::Paused),
+        event(&first, 1, PauseState::Active),
+        event(&second, 2, PauseState::Paused),
     ];
     let dead = |node: &str, message: &str| DeadMessage {
         node: node.into(),
         message: message.into(),
         ..DeadMessage::default()
     };
-    surface.dead = vec![dead(NODE, "m-1"), dead(OTHER, "m-2")];
+    surface.dead = vec![dead(&first, "m-1"), dead(&second, "m-2")];
     let failed = |journey: &str| FailedMessage {
         journey: journey.into(),
         ..FailedMessage::default()
     };
     surface.failed = FailedMessageList::listed(vec![FailedPort {
-        node: NODE.into(),
+        node: first,
         send_port: "invoices".into(),
         count: 2,
         next: None,
@@ -73,7 +78,7 @@ fn surface() -> FakeSurface {
         blocked: false,
     }]);
     surface.instances = vec![WorkProcessInstances {
-        node: OTHER.into(),
+        node: second,
         work_process: "orders".into(),
         failed_count: 1,
         failed: vec![failed("j-3")],
@@ -86,6 +91,7 @@ fn surface() -> FakeSurface {
 /// Each list, an action of its type, and the objects with the state each
 /// is asked with where the action applies to it.
 fn lists() -> [(&'static str, &'static str, Vec<Asked>); 5] {
+    let (first, second) = (node_scope(0), node_scope(1));
     let asked = |node: &str, target: &str, expected: &str| Asked {
         node: node.into(),
         target: target.into(),
@@ -95,27 +101,30 @@ fn lists() -> [(&'static str, &'static str, Vec<Asked>); 5] {
         (
             "subscriptions",
             "pause",
-            vec![asked(NODE, "orders", "active")],
+            vec![asked(&first, "orders", "active")],
         ),
         (
             "event-subscriptions",
             "resume",
-            vec![asked(OTHER, "2", "paused")],
+            vec![asked(&second, "2", "paused")],
         ),
         (
             "dead-messages",
             "replay",
             vec![
-                asked(NODE, "m-1", "no Journey"),
-                asked(OTHER, "m-2", "no Journey"),
+                asked(&first, "m-1", "no Journey"),
+                asked(&second, "m-2", "no Journey"),
             ],
         ),
         (
             "message",
             "dismiss",
-            vec![asked(NODE, "j-1", "Failed"), asked(NODE, "j-2", "Failed")],
+            vec![
+                asked(&first, "j-1", "Failed"),
+                asked(&first, "j-2", "Failed"),
+            ],
         ),
-        ("instances", "resume", vec![asked(OTHER, "j-3", "Failed")]),
+        ("instances", "resume", vec![asked(&second, "j-3", "Failed")]),
     ]
 }
 
@@ -302,12 +311,13 @@ fn acted(
 #[test]
 fn what_no_node_takes_is_previewed_greyed_and_never_asked() {
     let surface = surface();
+    let node = node_scope(0);
     let port = SendPortObject {
-        scope: format!("{NODE}/send/invoices"),
+        scope: format!("{node}/send/invoices"),
         mood: "Fine".into(),
     };
     let pause = SEND_PORT.action("pause").expect("declared");
-    let selected = [Selected::of(NODE, &port)];
+    let selected = [Selected::of(&node, &port)];
 
     let (exit, said) = acted(&surface, pause.id, &selected, false);
     assert_eq!(exit, 0);
@@ -330,7 +340,7 @@ fn what_no_node_takes_is_previewed_greyed_and_never_asked() {
     let (exit, said) = acted(
         &surface,
         configure.id,
-        &[Selected::of(NODE, &setting)],
+        &[Selected::of(&node, &setting)],
         false,
     );
     assert_eq!(exit, 0);
