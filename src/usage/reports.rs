@@ -13,8 +13,11 @@ that presents what a Quest probes is opened with:
                             or a cluster's cluster.xmip with --node
   --node <node>             the node a cluster.xmip is sliced for
   --parameter <choice>      what it is opened for, as its entry names:
-                            the regulation, GDPR; the Firewall Report
-                            takes none
+                            the regulation, one of GDPR, PDL,
+                            CLOUD Act, e-Evidence, Data Act and
+                            AI Act, or one a module adds; quote a
+                            name that holds a space; the Firewall
+                            Report takes none
   --row <name>              one row of its second level in full: a
                             requirement, what is behind it and the
                             actions that close it; a Report whose rows
@@ -37,7 +40,7 @@ without a publication nothing is counted.
 
   xmip report
   xmip report Regulation --configuration cluster.xmip --node <node> --parameter GDPR
-  xmip report Regulation --configuration node.xmip --parameter GDPR --row <name>
+  xmip report Regulation --configuration node.xmip --parameter 'CLOUD Act' --row <name>
   xmip report Firewall --configuration cluster.xmip --node <node> --publication <path>
 
 A probe reads and changes nothing, so an Observer may run it. It is

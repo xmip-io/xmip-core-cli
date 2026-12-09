@@ -1,9 +1,12 @@
 //! `xmip report` (ADR-0072, amendment 2026-11-10): the line read — the
 //! Report's name, `--configuration`, `--parameter`, `--row` and
 //! `--publication` its own, `--node` shared with `certificate` — and every
-//! Report listed, one shown and one probed through the runtime. Which Reports there are and what a
-//! probe finds are `xmip-core-report`'s and tested there; an entry is found
-//! here by what it holds, never by its name.
+//! Report listed, one shown and one probed through the runtime; a Quest
+//! taking no parameter, as the Firewall Report, in `crossing`. Which Reports
+//! there are and what a probe finds are `xmip-core-report`'s and tested
+//! there; an entry is found here by what it holds, never by its name.
+
+mod crossing;
 
 use file::temporary::Folder;
 use serde_json::Value;
@@ -216,10 +219,8 @@ fn a_quick_entry_is_shown_with_the_command_that_presents_it() {
     assert_eq!(entries(&one)[0]["name"], quick["name"]);
 }
 
-#[test]
-fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
-    let audit = Directory::new("probe");
-    let listing = audit.listing();
+// The first entry of the list a Quest probes for, built.
+fn quest_built(listing: &Value) -> Value {
     let quest = listing["kinds"]
         .as_array()
         .into_iter()
@@ -227,10 +228,62 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
         .find(|kind| kind["word"] == "quest")
         .map(|kind| kind["kind"].clone())
         .expect("the kind a Quest is");
-    let entry = entries(&listing)
+    entries(listing)
         .into_iter()
         .find(|entry| entry["kind"] == quest && entry["available"] == true)
-        .expect("a Quest built");
+        .expect("a Quest built")
+}
+
+#[test]
+fn every_choice_is_in_the_help_and_probed_by_its_name_and_a_record_said_by_its_kind() {
+    let audit = Directory::new("choices");
+    let entry = quest_built(&audit.listing());
+    let cluster = configure::fixture::test_cluster();
+    let help = xmip_core_cli::usage::text();
+    let mut records = Vec::new();
+    for choice in entry["parameter"]["choices"].as_array().expect("choices") {
+        let choice = choice.as_str().expect("a name");
+        assert!(help.contains(choice), "xmip help names '{choice}'");
+        let asked = ReportAsk {
+            name: text(&entry, "name").to_string(),
+            configuration: Some(cluster.path.display().to_string()),
+            parameter: Some(choice.to_string()),
+            row: None,
+            node: Some(cluster.with_role("storage").name.clone()),
+            publication: None,
+        };
+        let (exit, said, error) = audit.run(&asked, true);
+        assert_eq!(exit, 0, "{choice}: {error}");
+        let probed: Value = serde_json::from_str(&said).expect("one document");
+        for row in probed["rows"].as_array().expect("rows") {
+            let one = ReportAsk {
+                row: Some(text(row, "name").to_string()),
+                ..asked.clone()
+            };
+            let (_, said, _) = audit.run(&one, true);
+            let found: Value = serde_json::from_str(&said).expect("one document");
+            for behind in found["requirement"]["behind"]
+                .as_array()
+                .into_iter()
+                .flatten()
+            {
+                if behind["kind"] == "record" {
+                    let (exit, said, _) = audit.run(&one, false);
+                    assert_eq!(exit, 0);
+                    let record = format!("record: {}", text(behind, "record"));
+                    assert!(said.contains(&record), "{said}");
+                    records.push(record);
+                }
+            }
+        }
+    }
+    assert_ne!(records.len(), 0, "a requirement rests on a record");
+}
+
+#[test]
+fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
+    let audit = Directory::new("probe");
+    let entry = quest_built(&audit.listing());
     let cluster = configure::fixture::test_cluster();
     let asked = ReportAsk {
         name: text(&entry, "name").to_string(),
@@ -270,92 +323,6 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
     );
     assert_eq!(exit, 0);
     assert!(said.contains(&format!("{row} (")), "{said}");
-}
-
-/// A Quest that takes no parameter and reads at two levels, as the Firewall
-/// Report does: probed for a node of a cluster's file, its rows shown by
-/// its own columns, and a row named refused, since each is already in full.
-#[test]
-fn a_quest_taking_no_parameter_shows_its_rows_by_its_columns_and_opens_none() {
-    let audit = Directory::new("parameterless");
-    let listing = audit.listing();
-    let entry = entries(&listing)
-        .into_iter()
-        .find(|entry| {
-            entry["levels"]
-                .as_array()
-                .is_some_and(|levels| levels.len() == 2)
-                && entry["parameter"].is_null()
-                && entry["available"] == true
-        })
-        .expect("a Quest of two levels taking no parameter");
-    let cluster = configure::fixture::test_cluster();
-    let asked = ReportAsk {
-        name: text(&entry, "name").to_string(),
-        configuration: Some(cluster.path.display().to_string()),
-        node: Some(cluster.with_role("receiving").name.clone()),
-        ..ReportAsk::default()
-    };
-
-    let (exit, said, error) = audit.run(&asked, true);
-    assert_eq!(exit, 0, "{error}");
-    let probed: Value = serde_json::from_str(&said).expect("one document");
-    assert_eq!(probed["row"], entry["row"]);
-    assert!(probed["parameter"].is_null(), "{said}");
-    let rows = probed["rows"].as_array().cloned().unwrap_or_default();
-    assert!(!rows.is_empty(), "{said}");
-
-    let (exit, said, _) = audit.run(&asked, false);
-    assert_eq!(exit, 0);
-    assert!(headed(&said, &probed), "{said}");
-    for column in probed["columns"].as_array().into_iter().flatten() {
-        let cell = xmip_core_cli::text_table::cell(&rows[0][text(column, "key")]);
-        assert!(said.contains(&cell), "{cell} in {said}");
-    }
-
-    let (exit, _, complaint) = audit.run(
-        &ReportAsk {
-            row: Some("the first".to_string()),
-            ..asked.clone()
-        },
-        false,
-    );
-    assert_eq!(exit, 1);
-    assert!(complaint.starts_with("REFUSED:"), "{complaint}");
-
-    // Given a publication, by its path, it counts from it: its columns as
-    // before, every row in the tally; one that cannot be read fails.
-    let published = audit.0.join("published.xmip");
-    let snapshot = observe::Snapshot::new();
-    let text = observe::Publication::whole("a test", &cluster.scope(), &snapshot).to_toml();
-    std::fs::write(&published, text).expect("published");
-    let counting = ReportAsk {
-        publication: Some(published.display().to_string()),
-        ..asked.clone()
-    };
-    let (exit, said, error) = audit.run(&counting, true);
-    assert_eq!(exit, 0, "{error}");
-    let counted: Value = serde_json::from_str(&said).expect("one document");
-    let tallied: u64 = counted["tally"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|count| count["count"].as_u64())
-        .sum();
-    let rows = counted["rows"].as_array().map_or(0, Vec::len);
-    assert_eq!(counted["columns"], probed["columns"]);
-    assert_eq!(u64::try_from(rows).ok(), Some(tallied));
-
-    let missing = ReportAsk {
-        publication: Some(audit.0.join("none.xmip").display().to_string()),
-        ..asked
-    };
-    let (exit, _, complaint) = audit.run(&missing, false);
-    assert_eq!(exit, 1);
-    assert!(
-        complaint.starts_with("FAILED: the publication"),
-        "{complaint}"
-    );
 }
 
 #[test]
