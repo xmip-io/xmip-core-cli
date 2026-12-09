@@ -6,6 +6,7 @@
 //! there are and what a probe finds are `xmip-core-report`'s and tested
 //! there; an entry is found here by what it holds, never by its name.
 
+#[path = "report_command/crossing.rs"]
 mod crossing;
 
 use file::temporary::Folder;
