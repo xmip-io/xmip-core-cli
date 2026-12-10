@@ -1,4 +1,5 @@
-/// Every command and option, and how a scope, an act and each noun are written.
+/// Every command and option, how a scope is written, and the commands that
+/// make and read: audit, certificate and database.
 pub const USAGE: &str = r#"xmip — the Xmip command line
 
   xmip abi                  the two boundaries this build speaks
@@ -29,27 +30,32 @@ pub const USAGE: &str = r#"xmip — the Xmip command line
                             a server from the schema version it holds
   xmip audit [pattern]      what the audit recorded, newest first
   xmip subscriptions [pattern]
-                            the Subscriptions the nodes route by; with an
-                            act, pause or resume one
+                            the Subscriptions the nodes route by; --act
+                            pause or resume those selected
   xmip event-subscriptions [pattern]
-                            the Event subscriptions the nodes hold; with an
-                            act, pause, resume or remove one
+                            the Event subscriptions the nodes hold; --act
+                            pause, resume or remove those selected
   xmip dead-messages [pattern]
                             the Messages no Subscription matched, in each
-                            node's Dead Message Queue; open one, or
-                            replay it
-  xmip message [id]         list the Messages that failed, or retry or
-                            dismiss one, at a Send Port or a Work Process
+                            node's Dead Message Queue; open one, or --act
+                            replay those selected
+  xmip message [journey]    the Messages that failed, at a Send Port or a
+                            Work Process; --act resume or dismiss their
+                            Journeys
   xmip instances [work-process]
-                            the Instances of each Work Process, newest
-                            started first, running, waiting, failed or
-                            done, with their values, and the Messages that
-                            failed in its queue; with --instance <id>, one
-                            with its history
+                            the Instances of each Work Process, Receive
+                            Location and Send Location, newest started
+                            first, running, waiting, failed or done, with
+                            their values and the path their Messages took,
+                            and the Messages that failed in its queue; each
+                            named by its Xmip URI, any step of it a
+                            --location; --kind chooses one kind; with
+                            --instance <id>, one with its history; --act
+                            resume or dismiss the Journeys that failed
   xmip secret [name]        the secrets a node keeps, never a value; with
                             --set, set one through the node
   xmip report [name]        every Report, quick or taking longer; with
-                            --configuration, its Quest probes a configuration;
+                            --configuration, opened on a configuration;
                             with --publication, what it counts attempts from
   xmip mcp                  a Model Context Protocol server on stdin and
                             stdout: the read commands as its tools, the
@@ -63,12 +69,16 @@ pub const USAGE: &str = r#"xmip — the Xmip command line
                             on Linux and macOS in /run/xmip or /var/run/xmip,
                             or the folder XMIP_RUNTIME_DIRECTORY names
   --snapshot <path>         a published snapshot to read, instead of the document's
-  --who <name>              with pause, or the act of subscriptions,
-                            event-subscriptions, dead-messages or
-                            message: who acts, instead of the
-                            current user; over --remote the node takes
-                            the act as your certificate's subject, over
-                            --local as the user you run as
+  --act <action>            with subscriptions, event-subscriptions,
+                            dead-messages, message or instances: an
+                            action of the type they list, on every one
+                            the query selects; previewed, nothing taken
+  --yes                     with --act: take it, on those it applies to
+  --who <name>              with pause, --act or secret's --set: who
+                            acts, instead of the current user; over
+                            --remote the node takes the act as your
+                            certificate's subject, over --local as the
+                            user you run as
 
 A <scope> is one scope, or a wildcard over the scopes that exist:
 * for any run of characters, ? for exactly one, everything else
@@ -81,7 +91,9 @@ the GUI's filter box matches (ADR-0059 clauses 7 and 8).
                                          where its save is not its peers',
                                          Done where a later start of the
                                          node is its member
-  xmip list "xmip:///CL1/*/receive"      beneath every receive
+  xmip list "xmip:///CL1/node/*/ReceivePort"
+                                         each node's Receive Ports, their
+                                         Receive Locations beneath them
 
 CL1 and RX1 are names a cluster's file gives; they mean nothing to Xmip,
 and a node receives because it declared receive, never because of its name.
@@ -93,12 +105,18 @@ and what there is, and exits 1 — never 0, which would read as all
 clear. <toml>, <library> and <code> name a thing, not a selection, and
 take no wildcard.
 
+A paused scope takes no new work until it is resumed: a node, its
+receive, send or process stage, named where it begins (<node>/SendPort
+holds the send stage), or a Receive Location, Send Port or Work
+Process it runs. The node it is on takes the act at its door and
+says OK, or ASKED where it has not taken it yet (exit 0).
+
 mcp is for an MCP client that starts it (ADR-0071): JSON-RPC 2.0 on
 stdin and stdout, one message a line, and nothing else on stdout. Its
 tools are the read commands — abi, status, health, measure, list,
 show, validate, audit, subscriptions, event-subscriptions,
 dead-messages, message, instances and report, each with its options as
-arguments — and never an act. Its resources are the scopes, each an
+arguments — and never an act. Its resources are the scopes, each a
 Xmip URI, read as an operator drills: the scope's row, then the rows
 beneath it.
 --remote, --local and --snapshot on its line choose the surface
@@ -142,123 +160,6 @@ location's nodes and programs, a node's programs — then the records.
 A query the capability does not take is REFUSED in its words and
 exits 2; with no audit directory stated there is nothing to read,
 which is said, and exits 1.
-
-subscriptions lists the Subscriptions the cluster's nodes route by
-(ADR-0013, amendment 2026-09-30). A Subscription picks a published
-Message up and opens a Journey: its name, the cluster and the node that
-routes by it, its filter, where it leads, its state, what it picked up
-and what it holds. [pattern] is * and ? over each one's node, or its
-node and name as xmip:///<cluster>/node/<node>/subscription/<name>. It
-shares --location, --sort (subscription, cluster, node, filter,
-destination, state, picked-up, held, since) and --order with audit,
-and adds:
-
-  --name <subscription>     one Subscription, by its name on its node
-  --pause                   hold what it matches: kept in the Ledger,
-                            counted, not picked up; a pause survives a
-                            restart of the node
-  --resume                  pick up what it held, oldest first
-
-  xmip subscriptions --location xmip:///CL1/node/WP1
-  xmip subscriptions --location xmip:///CL1/node/WP1 --name edi --pause --who alice
-
-There is no --remove: a Subscription is added and removed in the TOML
-configuration of the Xmip Application that draws it, and the line is
-REFUSED in those words, exit 2.
-
-event-subscriptions lists the Event subscriptions the cluster's nodes
-hold (ADR-0065): the subscriber, a Party; the cluster and the node
-whose hub holds it; the action it subscribes to; its state, and what
-its queue queued, delivered and missed. The node is the one its
-subscriber connected to, not the one it hears: it hears the matching
-Events of every node of the cluster, and the links that carry them
-between nodes are the cluster's, never listed here; a member a
-node here does not hear is said under the table, one line each:
-"RX1: not hearing <node> since <time>: <why>". [pattern] is * and ? over each
-one's node and the scope it reaches. It shares --location, --sort
-(subscriber, cluster, node, action, state, queued, delivered, missed,
-since) and --order with audit, and adds:
-
-  --id <n>                  one Event subscription, by its number on its node
-  --pause                   hold its delivery; its queue keeps filling
-  --resume                  deliver again, what queued first
-  --remove                  unsubscribe it
-
-  xmip event-subscriptions --location xmip:///CL1/node/RX1
-  xmip event-subscriptions --location xmip:///CL1/node/RX1 --id 2 --pause --who alice
-
-dead-messages lists what each node's Dead Message Queue keeps
-(ADR-0052, amendment 2026-10-01): every accepted Message that no
-Subscription matched, kept in the Ledger with its receive context. It
-is not a dead letter queue: a failed Message never goes there. A row
-is when it was received, the Message's identifier, the cluster and the
-node whose queue keeps it, the Receive Location it arrived at and how
-many Subscriptions declined it; a node lists its oldest hundred.
-[pattern] is * and ? over each one's node, or its node and Message as
-xmip:///<cluster>/node/<node>/dead-message/<message>. It shares
---location, --sort (received, message, cluster, node,
-receive-location, declines) and --order with audit, and adds:
-
-  --message <id>            one Message, by its identifier: opened, with
-                            its gate verdicts, its promoted properties
-                            and every Subscription's decline
-  --replay                  once a Subscription is added or fixed: route
-                            it again, open a Journey for each match and
-                            take it out of the queue; a Message that
-                            still matches nothing stays
-
-  xmip dead-messages --location xmip:///CL1/node/RX1
-  xmip dead-messages --location xmip:///CL1/node/RX1 --message <id>
-  xmip dead-messages --location xmip:///CL1/node/RX1 --message <id> --replay
-
-secret lists the secrets a node keeps — each by name, kind, and when
-and by whom it was set, never a value — and with --set sets one: the
-proof a Location presents to the party it connects to, named by its
-secret = "<name>" and kept in the Administration Database, sealed by
-Xmip (ADR-0019, amendment 2026-10-29). The value is never typed on
-the line: it is read from --file, or from standard input.
-
-  --set                     set the secret [name] through the node
-  --kind <kind>             password, key or certificate
-  --file <path>             the file holding the value
-
-  xmip secret
-  xmip secret partner-x --set --kind key --file partner-x.key
-
-message lists the Messages that failed and acts on one
-(runtime-model.md section 13): a Message travels to one Send Port on
-each Journey, and when every Send Location of its Port failed its
-tries it is written Failed, with why, and waits in its Port's queue. With no <id>, every
-one at or beneath --location is listed, Port by Port: how many wait,
-and a page of them with why — read from Xmip Storage where the node
-runs in this process, or the oldest its publication carries
-([tuning] failed_window of each Port, a hundred by default).
-
-  --offset <place>          where each Port's page starts, 0 the
-                            oldest: read from Xmip Storage, a place
-                            in the Port's index of failed Messages,
-                            as the last page's 'more' said; read
-                            from a publication, which carries only
-                            its node's window and no index places,
-                            a place in the Port's queue, and no
-                            'more' follows
-  --limit <count>           the most of each Port; a hundred if unsaid
-
-  xmip message --location xmip:///CL1/node/TX1
-  xmip message --location xmip:///CL1/node/TX1/send/invoices --offset 40
-
-With an <id>, --location names the node that sends its Port, or the
-Port's scope beneath it, and one act is required:
-
-  --retry                   send it again, its tries begun anew; where
-                            it blocks its sequence it keeps
-                            its place
-  --dismiss                 give it up: written Dismissed, its history,
-                            Message and Stream kept, and taken out of
-                            the Port's queue
-
-  xmip message <id> --location xmip:///CL1/node/TX1/send/invoices --retry
-  xmip message <id> --location xmip:///CL1/node/TX1 --dismiss --who alice
 
 certificate makes and signs the certificates a cluster's own
 authority stands behind (ADR-0034, amendments 2026-10-15 and
@@ -371,10 +272,4 @@ owner, as deploy/database/<server>/README.md says.
                             missing; printed unless said. Nothing is
                             overwritten.
 
-  xmip database postgresql --from 1 --out upgrade
-
-An act names one, by --location at its node and --name, --id,
---message or message's <id>; the node applies it and audits it, or
-— read through a snapshot — takes it within a round from where its
-publication says.
-An act not taken is REFUSED in words and exits 1."#;
+  xmip database postgresql --from 1 --out upgrade"#;

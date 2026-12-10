@@ -67,14 +67,18 @@ fn a_line_that_would_set_nothing_or_put_a_value_on_the_command_line_is_refused()
         &["health", "x", "--kind", "key"],
         "only applies to 'secret'",
     );
-    said(&["secret", "partner-x", "--pause"], "--set is its act");
     said(
-        &["secret", "partner-x", "--retry"],
-        "only applies to 'message'",
+        &["secret", "partner-x", "--act", "pause"],
+        "--act only applies to",
     );
     said(
+        &["secret", "partner-x", "--set", "--yes"],
+        "--yes takes the action --act names",
+    );
+    said(&["secret", "partner-x", "--retry"], "not a xmip option");
+    said(
         &["secret", "partner-x", "--value", "x"],
-        "not an xmip option",
+        "not a xmip option",
     );
 }
 

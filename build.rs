@@ -8,6 +8,7 @@
 //! resource, its description `xmip-core-node`'s `executable` (ADR-0053,
 //! amendment 2026-12-06).
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 const DOCUMENT: &str = "cli.toml";
@@ -40,9 +41,16 @@ fn main() {
     }
 }
 
-// The profile's folder the executable is built into: three above this
-// build's own output, `<target>/<profile>/build/<package>/out`.
+// The profile's folder the executable is built into: the one holding the
+// `build` folder this build's own output is under, whatever cargo's layout
+// beneath it — `<target>/<profile>/build/<package>-<hash>/out` before cargo
+// 1.100, `<target>/<profile>/build/<package>/<hash>/out` since — for a
+// custom profile and a `--target` triple alike. Counting a fixed number of
+// folders up put the document in `build/` once the layout deepened.
 fn executable_folder() -> Option<PathBuf> {
-    let out = std::env::var("OUT_DIR").ok()?;
-    Path::new(&out).ancestors().nth(3).map(Path::to_path_buf)
+    let out = PathBuf::from(std::env::var_os("OUT_DIR")?);
+    out.ancestors()
+        .find(|folder| folder.file_name() == Some(OsStr::new("build")))
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
 }

@@ -89,9 +89,8 @@ pub fn ask(name: &str, asked: Option<&ReportAsk>, node: Option<&str>) -> Result<
             || ask.publication.is_some())
     {
         return Err(
-            "--parameter, --row, --node and --publication open a Report that presents what \
-                    a Quest probes, and its Quest probes a configuration: 'report <name> \
-                    --configuration <path>'."
+            "--parameter, --row, --node and --publication open a Report on a \
+                    configuration: 'report <name> --configuration <path>'."
                 .to_string(),
         );
     }

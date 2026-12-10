@@ -1,4 +1,4 @@
-//! The scope tree as MCP resources: every scope an Xmip URI (ADR-0027
+//! The scope tree as MCP resources: every scope a Xmip URI (ADR-0027
 //! clause 3). `resources/list` gives every scope the surface publishes, the
 //! templates are the tree, and `resources/read` drills as an operator does:
 //! the scope's row as `show` gives it, then the rows beneath it as `list`
@@ -56,9 +56,12 @@ pub fn write_templates(json: &mut Json) {
             json,
             ("xmip:///{cluster}/node/{node}/{+path}", "beneath a node"),
             &format!(
-                "What a node runs, as its path beneath the node: a stage ({}) and what runs \
-                 there, and the rest the node publishes; list a node to see it.",
-                node::Stage::WORDS.join(", ")
+                "What a node runs, as its path beneath the node: each artifact by its kind ({}) \
+                 and its name, a Location beneath its Port, and the rest the node publishes; \
+                 list a node to see it.",
+                node::artifact::ArtifactKind::ALL
+                    .map(node::artifact::ArtifactKind::word)
+                    .join(", ")
             ),
         );
     });
@@ -76,7 +79,7 @@ pub fn read(server: &McpServer<'_>, id: &Value, parameters: Option<&Value>) -> S
         return error(
             Some(id),
             code::INVALID_PARAMS,
-            "resources/read needs an Xmip URI, xmip:///…",
+            "resources/read needs a Xmip URI, xmip:///…",
         );
     };
 

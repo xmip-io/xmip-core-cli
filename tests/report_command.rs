@@ -1,32 +1,17 @@
-//! `xmip report` (ADR-0072, amendment 2026-11-10): the line read — the
-//! Report's name, `--configuration`, `--parameter`, `--row` and
-//! `--publication` its own, `--node` shared with `certificate` — and every
-//! Report listed, one shown and one probed through the runtime; a Quest
-//! taking no parameter, as the Firewall Report, in `crossing`. Which Reports
-//! there are and what a probe finds are `xmip-core-report`'s and tested
-//! there; an entry is found here by what it holds, never by its name.
+//! `xmip report` (ADR-0072, amendment 2026-11-10): every Report listed,
+//! one shown and one probed through the runtime, and a Quest taking no
+//! parameter, as the Firewall Report, in `crossing`; the line it reads is
+//! `report_line.rs`'s. Which Reports there are and what a probe finds are
+//! `xmip-core-report`'s and tested there; an entry is found here by what
+//! it holds, never by its name.
 
 #[path = "report_command/crossing.rs"]
 mod crossing;
 
 use file::temporary::Folder;
 use serde_json::Value;
-use xmip_core_cli::command::Command;
 use xmip_core_cli::command::report::{Audited, answer};
-use xmip_core_cli::invocation::Invocation;
 use xmip_core_cli::invocation::report_arguments::ReportAsk;
-
-fn line(words: &[&str]) -> Vec<String> {
-    words.iter().map(ToString::to_string).collect()
-}
-
-fn parse(words: &[&str]) -> Invocation {
-    Invocation::parse(&line(words)).expect("a line that can be obeyed")
-}
-
-fn refused(words: &[&str]) -> String {
-    Invocation::parse(&line(words)).expect_err("a line that cannot be obeyed")
-}
 
 // An audit directory of the test's own, gone when it is dropped.
 struct Directory(Folder);
@@ -77,95 +62,6 @@ fn kind_name(listing: &Value, entry: &Value) -> String {
 
 fn text<'v>(value: &'v Value, name: &str) -> &'v str {
     value[name].as_str().unwrap_or_default()
-}
-
-// Whether `said` shows the rows under the headings of the columns the
-// runtime's `probed` names, in their order.
-fn headed(said: &str, probed: &Value) -> bool {
-    let headings: Vec<&str> = probed["columns"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|column| text(column, "heading").split_whitespace())
-        .collect();
-    !headings.is_empty()
-        && said
-            .lines()
-            .any(|line| line.split_whitespace().collect::<Vec<_>>() == headings)
-}
-
-#[test]
-fn the_line_names_the_report_and_what_its_quest_probes() {
-    let all = parse(&["report"]);
-    assert_eq!(all.command, Command::Report);
-    assert_eq!(all.report, Some(ReportAsk::default()));
-    assert_eq!(all.report.and_then(|ask| ask.configuration), None);
-
-    let cluster = configure::fixture::test_cluster();
-    let node = cluster.node(0).name.clone();
-    let probing = parse(&[
-        "report",
-        "q",
-        "--configuration",
-        "cluster.xmip",
-        "--node",
-        &node,
-        "--parameter",
-        "p",
-        "--row",
-        "r",
-        "--publication",
-        "published.xmip",
-        "--json",
-    ]);
-    assert_eq!(
-        probing.report,
-        Some(ReportAsk {
-            name: "q".into(),
-            configuration: Some("cluster.xmip".into()),
-            parameter: Some("p".into()),
-            row: Some("r".into()),
-            node: Some(node),
-            publication: Some("published.xmip".into()),
-        })
-    );
-    assert_eq!(probing.certificate, None);
-}
-
-#[test]
-fn a_line_that_cannot_be_obeyed_is_refused_in_words() {
-    let cluster = configure::fixture::test_cluster();
-    let node = cluster.node(0).name.clone();
-
-    assert!(refused(&["report", "--configuration", "c"]).contains("needs the Report to open"));
-    assert!(refused(&["report", "Q", "--parameter", "GDPR"]).contains("--configuration <path>"));
-    assert!(refused(&["report", "Q", "--node", &node]).contains("--configuration <path>"));
-    assert!(refused(&["report", "Q", "--publication", "p"]).contains("--configuration <path>"));
-    assert!(refused(&["report", "Q", "--publication"]).contains("the path of a publication"));
-    assert_eq!(
-        refused(&["health", "x", "--row", "r"]),
-        "--row only applies to 'report'."
-    );
-    assert_eq!(
-        refused(&["health", "x", "--publication", "p"]),
-        "--publication only applies to 'report'."
-    );
-    assert_eq!(
-        refused(&[
-            "certificate",
-            "--configuration",
-            "c",
-            "--operator",
-            "a@example.org"
-        ]),
-        "--configuration only applies to 'report'."
-    );
-    assert!(refused(&["report", "--pause"]).contains("only applies to 'event-subscriptions'"));
-    assert_eq!(
-        refused(&["report", "--severity", "x"]),
-        "--severity only applies to 'audit'."
-    );
-    assert!(refused(&["report", "a", "b"]).contains("at most one argument"));
 }
 
 #[test]
@@ -220,7 +116,8 @@ fn a_quick_entry_is_shown_with_the_command_that_presents_it() {
     assert_eq!(entries(&one)[0]["name"], quick["name"]);
 }
 
-// The first entry of the list a Quest probes for, built.
+// The first entry of the list a Quest probes for, built and taking a
+// parameter.
 fn quest_built(listing: &Value) -> Value {
     let quest = listing["kinds"]
         .as_array()
@@ -231,8 +128,81 @@ fn quest_built(listing: &Value) -> Value {
         .expect("the kind a Quest is");
     entries(listing)
         .into_iter()
-        .find(|entry| entry["kind"] == quest && entry["available"] == true)
-        .expect("a Quest built")
+        .find(|entry| {
+            entry["kind"] == quest && entry["available"] == true && entry["parameter"].is_object()
+        })
+        .expect("a Quest built taking a parameter")
+}
+
+// Each quick entry the runtime reads itself: available, presented by no
+// other reader, and opened at its levels (ADR-0072, amendment 2026-12-09).
+fn read_built(listing: &Value) -> Vec<Value> {
+    let quick = listing["kinds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|kind| kind["word"] == "existing-data")
+        .map(|kind| kind["kind"].clone())
+        .expect("the kind a quick Report is");
+    entries(listing)
+        .into_iter()
+        .filter(|entry| {
+            entry["kind"] == quick
+                && entry["available"] == true
+                && entry.get("read_by").is_none()
+                && entry.get("row").is_some()
+        })
+        .collect()
+}
+
+#[test]
+fn a_quick_report_the_runtime_reads_is_opened_here_and_says_it_was_read() {
+    let audit = Directory::new("read");
+    let cluster = configure::fixture::test_cluster();
+    let asking = |entry: &Value| ReportAsk {
+        name: text(entry, "name").to_string(),
+        configuration: Some(cluster.path.display().to_string()),
+        parameter: None,
+        row: None,
+        node: Some(cluster.with_role("storage").name.clone()),
+        publication: None,
+    };
+    // A Report of what a running node publishes is refused for the test
+    // cluster's node, which does not run here, in why; the first that
+    // reads the configuration alone opens.
+    let mut said = String::new();
+    let entry = read_built(&audit.listing())
+        .into_iter()
+        .find(|entry| {
+            let (exit, answered, error) = audit.run(&asking(entry), true);
+            if exit != 0 {
+                assert!(error.contains("is not running here"), "{error}");
+            }
+            said = answered;
+            exit == 0
+        })
+        .expect("a quick Report the runtime reads of a configuration");
+    let asked = asking(&entry);
+
+    let read: Value = serde_json::from_str(&said).expect("one document");
+    assert_eq!(read["done"], "read");
+    assert_eq!(read["row"], entry["row"]);
+
+    let (exit, said, _) = audit.run(&asked, false);
+    assert_eq!(exit, 0);
+    assert!(
+        said.contains(", read in ") && said.contains("nothing changed"),
+        "{said}"
+    );
+    let (exit, shown, _) = audit.run(
+        &ReportAsk {
+            name: text(&entry, "name").to_string(),
+            ..ReportAsk::default()
+        },
+        false,
+    );
+    assert_eq!(exit, 0);
+    assert!(shown.contains("xmip report "), "{shown}");
 }
 
 #[test]
@@ -263,11 +233,7 @@ fn every_choice_is_in_the_help_and_probed_by_its_name_and_a_record_said_by_its_k
             };
             let (_, said, _) = audit.run(&one, true);
             let found: Value = serde_json::from_str(&said).expect("one document");
-            for behind in found["requirement"]["behind"]
-                .as_array()
-                .into_iter()
-                .flatten()
-            {
+            for behind in found["full"]["behind"].as_array().into_iter().flatten() {
                 if behind["kind"] == "record" {
                     let (exit, said, _) = audit.run(&one, false);
                     assert_eq!(exit, 0);
@@ -311,9 +277,21 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
     let (exit, said, _) = audit.run(&asked, false);
     assert_eq!(exit, 0);
     assert!(said.contains(&format!("  {}", tally.join(", "))), "{said}");
-    assert!(headed(&said, &probed), "{said}");
+    assert!(
+        said.lines().any(|line| {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            line.starts_with("  state ")
+                && words.get(1) == Some(&text(&probed, "row"))
+                && words.last() == Some(&text(&probed, "detail"))
+        }),
+        "{said}"
+    );
     assert!(said.contains(&row), "{said}");
-    assert!(said.contains("nothing changed"), "{said}");
+    assert!(
+        said.contains(&format!(", {} in ", text(&probed, "done")))
+            && said.contains("nothing changed"),
+        "{said}"
+    );
 
     let (exit, said, _) = audit.run(
         &ReportAsk {
