@@ -112,15 +112,19 @@ fn a_quick_entry_is_shown_with_the_command_that_presents_it() {
     assert_eq!(entries(&one)[0]["name"], quick["name"]);
 }
 
-// The first entry of the list a Quest probes for, built.
-fn quest_built(listing: &Value) -> Value {
-    let quest = listing["kinds"]
+// The kind the listing says by `word`, as an entry holds it.
+fn kind(listing: &Value, word: &str) -> Option<Value> {
+    listing["kinds"]
         .as_array()
         .into_iter()
         .flatten()
-        .find(|kind| kind["word"] == "quest")
+        .find(|kind| kind["word"] == word)
         .map(|kind| kind["kind"].clone())
-        .expect("the kind a Quest is");
+}
+
+// The first entry of the list a Quest probes for, built.
+fn quest_built(listing: &Value) -> Value {
+    let quest = kind(listing, "quest").expect("the kind a Quest is");
     entries(listing)
         .into_iter()
         .find(|entry| entry["kind"] == quest && entry["available"] == true)
@@ -130,13 +134,7 @@ fn quest_built(listing: &Value) -> Value {
 // Each quick entry the runtime reads itself: available, presented by no
 // other reader, and opened at its levels (ADR-0072, amendment 2026-12-09).
 fn read_built(listing: &Value) -> Vec<Value> {
-    let quick = listing["kinds"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|kind| kind["word"] == "existing-data")
-        .map(|kind| kind["kind"].clone())
-        .expect("the kind a quick Report is");
+    let quick = kind(listing, "existing-data").expect("the kind a quick Report is");
     entries(listing)
         .into_iter()
         .filter(|entry| {
@@ -294,17 +292,20 @@ fn a_probe_says_the_tally_and_a_row_per_requirement_or_one_in_full() {
     assert!(said.contains(&format!("{row} (")), "{said}");
 }
 
-/// Every Report the runtime opens — each entry saying what its row is
-/// called — opens on the test cluster for one of its nodes, at its
+/// Every Quest the runtime opens — each entry of a Quest saying what its
+/// row is called — opens on the test cluster for one of its nodes, at its
 /// parameter's first choice where it takes one, with a row at least, and
-/// its first row in full.
+/// its first row in full. A quick Report the runtime reads, which may read
+/// what a running node publishes, is opened as one above.
 #[test]
-fn every_report_the_runtime_opens_opens_on_the_test_cluster() {
+fn every_quest_the_runtime_opens_opens_on_the_test_cluster() {
     let audit = Directory::new("every");
     let cluster = configure::fixture::test_cluster();
-    let opened: Vec<Value> = entries(&audit.listing())
+    let listing = audit.listing();
+    let quest = kind(&listing, "quest").expect("the kind a Quest is");
+    let opened: Vec<Value> = entries(&listing)
         .into_iter()
-        .filter(|entry| entry["row"].is_string())
+        .filter(|entry| entry["kind"] == quest && entry["row"].is_string())
         .collect();
     assert!(opened.len() > 1, "more than one Report opens");
     for entry in &opened {
