@@ -78,7 +78,9 @@ fn a_quest_taking_no_parameter_shows_its_rows_and_opens_one_in_full() {
     // before, every row in the tally; one that cannot be read fails.
     let published = audit.0.join("published.xmip");
     let snapshot = observe::Snapshot::new();
-    let written = observe::Publication::whole("a test", &cluster.scope(), &snapshot).to_toml();
+    let written = observe::Publication::whole("a test", &cluster.scope(), &snapshot)
+        .to_toml()
+        .expect("the publication should be written");
     std::fs::write(&published, written).expect("published");
     let counting = ReportAsk {
         publication: Some(published.display().to_string()),
