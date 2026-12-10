@@ -79,3 +79,35 @@ fn no_option_names_a_runtime_library_the_executable_links() {
     assert!(!text.contains("--runtime"), "{text}");
     assert!(!text.contains("XMIP_RUNTIME_LIBRARY"), "{text}");
 }
+
+#[test]
+fn the_help_says_every_action_of_the_type_each_list_holds_and_no_old_option() {
+    // ADR-0052, amendment 2026-12-09: --act names an action of the type.
+    use xmip_core_cli::command::Command;
+    use xmip_core_cli::invocation::noun_arguments::listed_type;
+
+    let text = usage::text();
+    for command in [
+        Command::Subscriptions,
+        Command::EventSubscriptions,
+        Command::DeadMessages,
+        Command::Message,
+        Command::Instances,
+    ] {
+        let of = listed_type(command).expect("a list of objects");
+        for action in of.actions {
+            let line = format!("\n  {}  ", action.word());
+            assert!(text.contains(&line), "{}: {}", of.name, action.name);
+        }
+    }
+    for old in [
+        "--pause",
+        "--resume",
+        "--remove",
+        "--replay",
+        "--retry",
+        "--dismiss",
+    ] {
+        assert!(!text.contains(old), "{old}");
+    }
+}

@@ -34,13 +34,13 @@ impl Written {
         let path = folder.join("snapshot.xmip");
         let text = format!(
             "node = \"{scope}\"\n\
-             [[records]]\nscope = \"{node}/receive/In\"\nstate = \"fine\"\n\
-             [[records]]\nscope = \"{node}/receive/In/delivery\"\nstate = \"stressed\"\n\
+             [[records]]\nscope = \"{node}/ReceiveLocation/In\"\nstate = \"fine\"\n\
+             [[records]]\nscope = \"{node}/ReceiveLocation/In/delivery\"\nstate = \"stressed\"\n\
              severity = 60\nevidence = \"a document no Subscription takes was dropped\"\n\
              [[subscriptions]]\nnode = \"{node}\"\nname = \"onward\"\nsend_ports = [\"Out\"]\n\
              [topology]\nobserved_unix_nanos = 5\n\
              [[topology.nodes]]\nid = \"node/{processor}/receive/In\"\nkind = \"endpoint\"\n\
-             scope = \"{node}/receive/In\"\n\
+             scope = \"{node}/ReceiveLocation/In\"\n\
              [[topology.links]]\nid = \"in\"\nfrom = \"node/{processor}/receive/In\"\n\
              to = \"node/{processor}/process/onward\"\n",
             scope = cluster.scope(),
@@ -72,7 +72,7 @@ fn text(output: Vec<u8>) -> String {
 fn health_says_from_and_to_on_every_record_as_text_and_as_a_document() {
     let written = Written::new("health");
     let surface = written.surface();
-    let at = format!("{}/receive", written.node);
+    let at = format!("{}/ReceiveLocation", written.node);
     let (mut said, mut json) = (Vec::new(), Vec::new());
 
     health::run(&surface, &at, false, &mut said, &mut Vec::new());
@@ -97,7 +97,7 @@ fn a_listed_row_says_from_and_to() {
 
     scope::list_scope(
         &surface,
-        &format!("{}/receive", written.node),
+        &format!("{}/ReceiveLocation", written.node),
         false,
         &mut said,
         &mut Vec::new(),

@@ -10,7 +10,9 @@ use operate::surface::english;
 use serde_json::Value;
 
 use crate::invocation::audit_arguments::{self, VERIFY};
-use crate::invocation::noun_arguments::{ID, INSTANCE, MESSAGE, MESSAGE_SHARED, NAME, SHARED};
+use crate::invocation::noun_arguments::{
+    ID, INSTANCE, KIND, MESSAGE, MESSAGE_SHARED, NAME, SHARED,
+};
 use crate::invocation::report_arguments;
 use crate::json::Json;
 
@@ -95,7 +97,7 @@ fn all() -> Vec<Tool> {
             vec![],
         ),
         tool(
-            ("status", "What an Xmip status code means."),
+            ("status", "What a Xmip status code means."),
             (Some("code"), true),
             vec![],
             vec![],
@@ -104,7 +106,7 @@ fn all() -> Vec<Tool> {
             (
                 "health",
                 "Health at and beneath a scope, worst first, with the rollup and the worst \
-                 leaf's evidence. scope is an Xmip URI, or a wildcard over the scopes that \
+                 leaf's evidence. scope is a Xmip URI, or a wildcard over the scopes that \
                  exist (* and ?).",
             ),
             (Some("scope"), true),
@@ -215,14 +217,15 @@ fn records() -> Vec<Tool> {
         tool(
             (
                 "instances",
-                "The Instances of each Work Process the nodes at or beneath location run, \
-                 newest started first, or sorted by name, state, started or duration: \
-                 running, waiting, failed, dismissed or completed, with their values, and \
-                 the Messages that failed in its queue; instance opens one with its history \
-                 of Messages.",
+                "The Instances of each Work Process, Receive Location and Send Location the nodes \
+                 at or beneath location run, newest started first, or sorted by name, state, \
+                 started or duration: running, waiting, failed, dismissed or completed, with \
+                 their values and the path their Messages took, and the Messages that failed \
+                 in its queue; kind chooses work-process, receive-location or send-location; \
+                 instance opens one with its history of Messages.",
             ),
             (Some("work-process"), false),
-            with(&SHARED, &[INSTANCE]),
+            with(&SHARED, &[INSTANCE, KIND]),
             vec![],
         ),
         tool(

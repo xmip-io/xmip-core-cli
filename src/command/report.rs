@@ -1,14 +1,14 @@
 //! `xmip report [name]`: every Report in one list, Xmip's own and each one a
-//! module adds (the Reports reading a cluster's file whole carried in by
-//! `operate::reports`), each saying whether it is quick — it presents data that
+//! module adds, each saying whether it is quick — it presents data that
 //! already exists — or presents what a Quest probes first; one shown with
 //! the command that presents it or how it is opened; and one opened, read
 //! or its Quest probing a node's configuration (ADR-0072, amendments
 //! 2026-11-10 and 2026-12-09). The list, each entry's kind, what an opening
 //! finds, every word a row and its detail are called and every refusal are
-//! the runtime's (`runtime::report`), each opening audited by it — a probe
-//! as `quest.probe`, a read as `report.read` — under program `xmip`, where
-//! this executable's records go, and each probe read back from there.
+//! the runtime's (`runtime::report`), the Regulation Report offering each
+//! regulation module's (`operate::reports`), each opening audited by it — a
+//! probe as `quest.probe`, a read as `report.read` — under program `xmip`,
+//! where this executable's records go, and each probe read back from there.
 //! `--json` is the runtime's document whole.
 
 use std::io::Write;
@@ -143,15 +143,15 @@ enum Opened {
     Open,
 }
 
-// The runtime's answer to `act`, its records audited under the program the
-// arguments name, where they say, asked as the library every surface loads
-// asks it, the Reports reading a cluster's file whole carried in first
-// (`operate::reports`).
+// The runtime's answer to `act`, over Xmip's own Reports carried into it
+// first as every surface's library carries them (`operate::reports`), the
+// Regulation Report offering every regulation, each a module of its own,
+// its records audited under the program the arguments name, where they say.
 fn ask(act: &str, arguments: &Value) -> Result<String, String> {
     let audit =
         |program: &str, stated: Option<&Path>| ProgramAudit::new(program, FileSink::stated(stated));
-
-    operate::reports::act(act, &arguments.to_string(), usize::MAX, &audit).map_err(|unanswered| {
+    operate::reports::carried();
+    runtime::report::act(act, &arguments.to_string(), usize::MAX, &audit).map_err(|unanswered| {
         match unanswered {
             runtime::report::Unanswered::Refused(said)
             | runtime::report::Unanswered::Failed(said) => said,

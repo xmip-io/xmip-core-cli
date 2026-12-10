@@ -83,7 +83,7 @@ fn the_executable_records_a_line_it_refuses() {
 
     assert_eq!(ran.status.code(), Some(2));
     assert!(
-        error.contains("'nonsense' is not an xmip command"),
+        error.contains("'nonsense' is not a xmip command"),
         "{error}"
     );
     let text = records(&directory);
