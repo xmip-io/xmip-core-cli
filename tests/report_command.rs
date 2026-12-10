@@ -328,6 +328,7 @@ fn every_quest_the_runtime_opens_opens_on_the_test_cluster() {
                 .map(str::to_string),
             row: None,
             node: Some(cluster.with_role("storage").name.clone()),
+            publication: None,
         };
         let (exit, said, error) = audit.run(&asked, true);
         assert_eq!(exit, 0, "{name}: {error}");
