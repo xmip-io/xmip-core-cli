@@ -7,6 +7,8 @@
 //! subscription's (`acting`). Which ones and in what order is
 //! `EventSubscriptionQuery`'s, the one every surface asks.
 
+use std::borrow::Cow;
+
 use action::ActionId;
 use observe::{EventSubscription, Unheard};
 use operate::surface::OperatorSurface;
@@ -133,14 +135,15 @@ fn listed_out(
     let paused = chosen.iter().filter(|entry| query::paused(entry)).count();
     crate::say(
         to.output,
-        &format!(
+        &format_args!(
             "{} Event subscription(s), {paused} paused — {source}",
             chosen.len()
         ),
     );
 
     if !chosen.is_empty() {
-        let mut rows = vec![HEADINGS.map(String::from).to_vec()];
+        let mut rows = Vec::with_capacity(chosen.len() + 1);
+        rows.push(HEADINGS.map(Cow::Borrowed));
         rows.extend(chosen.iter().map(row));
         text_table::write(to.output, "  ", &rows);
     }
@@ -148,27 +151,29 @@ fn listed_out(
     // Read-only: what the nodes here do not hear, so no Event is missing
     // silently; the links between nodes are never listed or acted on.
     for gone in unheard {
-        crate::say(to.output, &format!("  {}", query::line(gone)));
+        crate::say(to.output, &format_args!("  {}", query::line(gone)));
     }
 
     0
 }
 
-fn row(entry: &EventSubscription) -> Vec<String> {
-    vec![
-        entry.id.to_string(),
-        query::who(entry).to_string(),
-        query::cluster_of(entry),
-        query::node_name(entry),
-        entry.action.clone(),
-        entry.state.word().to_string(),
-        format!(
+// One Event subscription as a row: what it holds is borrowed, what is
+// worded is owned, as a cell is measured before it is written.
+fn row(entry: &EventSubscription) -> [Cow<'_, str>; 10] {
+    [
+        Cow::Owned(entry.id.to_string()),
+        Cow::Borrowed(query::who(entry)),
+        Cow::Owned(query::cluster_of(entry)),
+        Cow::Owned(query::node_name(entry)),
+        Cow::Borrowed(entry.action.as_str()),
+        Cow::Borrowed(entry.state.word()),
+        Cow::Owned(format!(
             "{}/{}",
             english::figure(Some(entry.queued)),
             english::figure(Some(entry.capacity))
-        ),
-        english::figure(Some(entry.delivered)),
-        english::figure(Some(entry.missed)),
-        age(entry.since_unix_nanos),
+        )),
+        Cow::Owned(english::figure(Some(entry.delivered))),
+        Cow::Owned(english::figure(Some(entry.missed))),
+        Cow::Owned(age(entry.since_unix_nanos)),
     ]
 }

@@ -8,6 +8,8 @@
 //! Over a surface that declines every act — a snapshot — `--yes` is refused
 //! once, in its words, and nothing is sent.
 
+use std::borrow::Cow;
+
 use action::preview::{self, Found, Preview};
 use action::{ActionId, Actionable};
 use operate::surface::acted::{ActOutcome, Acted};
@@ -88,12 +90,14 @@ pub fn over(
 /// One refusal for the whole action, nothing asked: as a line on the error
 /// stream, or as a document.
 fn refused(why: &str, json: bool, to: &mut Writers<'_>) {
-    let said = if json {
-        Json::document(|json| json.string("refused", why))
+    if json {
+        crate::say(
+            to.error,
+            &Json::document(|json| json.string("refused", why)),
+        );
     } else {
-        format!("REFUSED: {why}")
-    };
-    crate::say(to.error, &said);
+        crate::say(to.error, &format_args!("REFUSED: {why}"));
+    }
 }
 
 /// The preview, and nothing taken; over a surface that declines every act
@@ -132,30 +136,27 @@ fn previewed(
 
     crate::say(to.output, &seen.asks);
     if !selected.is_empty() {
-        let mut rows = vec![vec![
-            seen.of.word.to_string(),
-            "node".to_string(),
-            "state".to_string(),
-            "applies".to_string(),
-        ]];
+        let mut rows = Vec::with_capacity(selected.len() + 1);
+        rows.push([seen.of.word, "node", "state", "applies"].map(Cow::Borrowed));
         rows.extend(selected.iter().zip(&seen.objects).map(|(one, applies)| {
-            vec![
-                one.target.clone(),
-                one.node.clone(),
-                one.state.clone(),
-                applies
-                    .as_ref()
-                    .map_or_else(|why| format!("no: {why}"), |&()| "yes".to_string()),
+            [
+                Cow::Borrowed(one.target.as_str()),
+                Cow::Borrowed(one.node.as_str()),
+                Cow::Borrowed(one.state.as_str()),
+                applies.as_ref().map_or_else(
+                    |why| Cow::Owned(format!("no: {why}")),
+                    |&()| Cow::Borrowed("yes"),
+                ),
             ]
         }));
         text_table::write(to.output, "  ", &rows);
     }
     if let Some(why) = declines {
-        crate::say(to.output, &format!("Nothing is taken here: {why}"));
+        crate::say(to.output, &format_args!("Nothing is taken here: {why}"));
     } else if seen.acts() > 0 {
         crate::say(
             to.output,
-            &format!(
+            &format_args!(
                 "Previewed, nothing taken: add --yes to {} the {} it applies to.",
                 seen.action.word(),
                 seen.acts()

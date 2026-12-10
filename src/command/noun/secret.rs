@@ -3,6 +3,9 @@
 //! set through the node, its value read from `--file` or standard input
 //! and never from the line (ADR-0019 and ADR-0063, amendments 2026-10-29).
 
+use std::borrow::Cow;
+use std::io::Write;
+
 use operate::surface::OperatorSurface;
 use operate::surface::acted::SecretRecord;
 
@@ -11,6 +14,7 @@ use crate::json::Json;
 use crate::run::Writers;
 use crate::text_table;
 use crate::time;
+use crate::{refuse, say};
 
 /// The columns a person reads.
 const HEADINGS: [&str; 4] = ["name", "kind", "set", "set by"];
@@ -20,28 +24,24 @@ pub fn list(surface: &dyn OperatorSurface, node: &str, json: bool, to: &mut Writ
     let secrets = match surface.secrets(node) {
         Ok(secrets) => secrets,
         Err(refused) => {
-            let said = if json {
-                Json::document(|document| document.string("refused", &refused))
-            } else {
-                refused
-            };
-            crate::say(to.error, &said);
+            refuse(to.error, &refused, json);
             return 1;
         }
     };
     let source = surface.source();
 
     if json {
-        crate::say(to.output, &document(&source, &secrets));
+        say(to.output, &document(&source, &secrets));
         return 0;
     }
 
-    crate::say(
+    say(
         to.output,
-        &format!("{} secret(s) — {source}", secrets.len()),
+        &format_args!("{} secret(s) — {source}", secrets.len()),
     );
     if !secrets.is_empty() {
-        let mut rows = vec![HEADINGS.map(String::from).to_vec()];
+        let mut rows = Vec::with_capacity(secrets.len() + 1);
+        rows.push(HEADINGS.map(Cow::Borrowed));
         rows.extend(secrets.iter().map(row));
         text_table::write(to.output, "  ", &rows);
     }
@@ -61,9 +61,9 @@ pub fn set(
     let value = match asked.value(to.input) {
         Ok(value) => value,
         Err(unread) => {
-            crate::say(
+            say(
                 to.error,
-                &format!("FAILED: the value could not be read: {unread}"),
+                &format_args!("FAILED: the value could not be read: {unread}"),
             );
             return 1;
         }
@@ -71,26 +71,29 @@ pub fn set(
 
     let kind = asked.kind.as_deref().unwrap_or_default();
     let done = surface.set_secret(node, &asked.name, (kind, &value), who);
-    let said = if json {
-        Json::document(|document| {
-            document.string("node", &done.node);
-            document.string("name", &done.name);
-            document.boolean("applied", done.applied);
-            document.string("result", &done.result);
-        })
-    } else if done.applied {
-        format!("OK. {}", done.result)
+    // Taken on the output, refused on the error stream.
+    let said: &mut dyn Write = if done.applied {
+        &mut *to.output
     } else {
-        done.result.clone()
+        &mut *to.error
     };
-
-    if done.applied {
-        crate::say(to.output, &said);
-        0
+    if json {
+        say(
+            said,
+            &Json::document(|document| {
+                document.string("node", &done.node);
+                document.string("name", &done.name);
+                document.boolean("applied", done.applied);
+                document.string("result", &done.result);
+            }),
+        );
+    } else if done.applied {
+        say(said, &format_args!("OK. {}", done.result));
     } else {
-        crate::say(to.error, &said);
-        1
+        say(said, &done.result);
     }
+
+    i32::from(!done.applied)
 }
 
 /// The secrets as one document, never a value.
@@ -111,12 +114,14 @@ pub fn document(source: &str, secrets: &[SecretRecord]) -> String {
     })
 }
 
-fn row(secret: &SecretRecord) -> Vec<String> {
-    vec![
-        secret.name.clone(),
-        secret.kind.clone(),
-        format!("{}Z", time::to_the_second(set_at(secret))),
-        secret.set_by.clone(),
+// One secret as a row: what it holds is borrowed, the moment it was set
+// worded, as a cell is measured before it is written.
+fn row(secret: &SecretRecord) -> [Cow<'_, str>; 4] {
+    [
+        Cow::Borrowed(secret.name.as_str()),
+        Cow::Borrowed(secret.kind.as_str()),
+        Cow::Owned(format!("{}Z", time::to_the_second(set_at(secret)))),
+        Cow::Borrowed(secret.set_by.as_str()),
     ]
 }
 

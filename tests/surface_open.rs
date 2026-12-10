@@ -5,8 +5,9 @@ use configure::fixture::test_cluster;
 use operate::surface::choice::SurfaceLine;
 use xmip_core_cli::invocation::Invocation;
 
+// The line parsed, or the words its refusal says.
 fn parsed(words: &[&str]) -> Result<Invocation, String> {
-    Invocation::parse(&words.iter().map(ToString::to_string).collect::<Vec<_>>())
+    Invocation::parse(words).map_err(|refused| refused.to_string())
 }
 
 #[test]
@@ -40,7 +41,7 @@ fn each_surface_option_is_carried_as_the_operator_typed_it() {
         SurfaceLine {
             remote: Some("elsewhere:7401".into()),
             local: Some("xmip-node1".into()),
-            snapshot: Some(snapshot.clone()),
+            snapshot: Some(snapshot),
         }
     );
 }

@@ -5,17 +5,19 @@
 //! and `resources/read`, takes every notification unanswered, and answers
 //! any other method with JSON-RPC's method not found.
 
+use std::fmt;
 use std::io::{BufRead, Write};
-use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
 use net::rpc::{self, Incoming, code};
 use operate::surface::scope_tree::ROOT;
 use serde_json::Value;
 use xaudit::program_audit::ProgramAudit;
+use xcore::wake::Revision;
 
 use crate::command::Command;
 use crate::command_audit;
-use crate::invocation::Invocation;
+use crate::invocation::{Invocation, Refused};
 use crate::json::Json;
 use crate::mcp::{error, resources, result, tools};
 use crate::run::{self, Writers};
@@ -41,6 +43,14 @@ pub struct McpServer<'a> {
     session: &'a Invocation,
     audit: &'a ProgramAudit,
     open: Opener<'a>,
+}
+
+impl fmt::Debug for McpServer<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("McpServer")
+            .field("session", self.session)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Serve standard input and output until the input ends, `diagnostics`
@@ -79,7 +89,7 @@ impl<'a> McpServer<'a> {
     ) -> i32 {
         say(
             diagnostics,
-            &format!("xmip mcp: speaking MCP {PROTOCOL_VERSION} on stdin and stdout."),
+            &format_args!("xmip mcp: speaking MCP {PROTOCOL_VERSION} on stdin and stdout."),
         );
 
         loop {
@@ -87,7 +97,7 @@ impl<'a> McpServer<'a> {
                 Ok(Some(line)) => line,
                 Ok(None) => return 0,
                 Err(broken) => {
-                    say(diagnostics, &format!("xmip mcp: {broken}"));
+                    say(diagnostics, &format_args!("xmip mcp: {broken}"));
                     return 1;
                 }
             };
@@ -95,7 +105,7 @@ impl<'a> McpServer<'a> {
             if let Some(answer) = self.answer(&line, diagnostics)
                 && let Err(broken) = rpc::line::write_text(output, &answer)
             {
-                say(diagnostics, &format!("xmip mcp: {broken}"));
+                say(diagnostics, &format_args!("xmip mcp: {broken}"));
                 return 1;
             }
         }
@@ -114,7 +124,7 @@ impl<'a> McpServer<'a> {
             Ok(Incoming::Notification { method, .. }) => {
                 // notifications/initialized and the rest are taken and
                 // never answered.
-                say(diagnostics, &format!("xmip mcp: {method}."));
+                say(diagnostics, &format_args!("xmip mcp: {method}."));
                 return None;
             }
             Ok(Incoming::Request { id, method, params }) => (id, method, params),
@@ -131,7 +141,7 @@ impl<'a> McpServer<'a> {
             _ => error(
                 Some(id),
                 code::METHOD_NOT_FOUND,
-                &format!("Method not found: {method}."),
+                &format_args!("Method not found: {method}."),
             ),
         })
     }
@@ -140,29 +150,32 @@ impl<'a> McpServer<'a> {
     /// exit, what it wrote on its output and on its error writer. A line
     /// that cannot be obeyed, or that acts, is answered exit 2 with why.
     #[must_use]
-    pub fn answered(&self, line: &[String]) -> (i32, String, String) {
+    pub fn answered(&self, line: &[impl AsRef<str>]) -> (i32, String, String) {
         let refused = match Invocation::parse(line) {
             Err(problem) => Err(problem),
-            Ok(invocation) if acts(&invocation) => Err(format!(
-                "REFUSED: '{}' acts, and mcp reads only.",
-                line.join(" ")
-            )),
+            Ok(invocation) if acts(&invocation) => {
+                let words: Vec<&str> = line.iter().map(AsRef::as_ref).collect();
+                Err(Refused::from(format!(
+                    "REFUSED: '{}' acts, and mcp reads only.",
+                    words.join(" ")
+                )))
+            }
             Ok(invocation) => Ok(invocation),
         };
         let invocation = match refused {
             Ok(invocation) => invocation,
             Err(refused) => {
-                command_audit::refused(self.audit, &refused);
-                return (2, String::new(), refused);
+                let said = refused.to_string();
+                command_audit::refused(self.audit, &said);
+                return (2, String::new(), said);
             }
         };
 
         let (mut output, mut error, mut input) = (Vec::new(), Vec::new(), std::io::empty());
-        let stop = AtomicBool::new(false);
+        let stop = Arc::new(Revision::new());
         command_audit::begun(self.audit, &invocation);
         let exit = run::answer(
             &invocation,
-            self.audit,
             self.open,
             &mut Writers {
                 output: &mut output,
@@ -171,7 +184,10 @@ impl<'a> McpServer<'a> {
                 stop: &stop,
             },
         );
-        let (output, error) = (text(&output), text(&error));
+        let (output, error) = (
+            String::from_utf8_lossy_owned(output),
+            String::from_utf8_lossy_owned(error),
+        );
         command_audit::ended(self.audit, &invocation, exit, &error);
 
         (exit, output, error)
@@ -181,27 +197,27 @@ impl<'a> McpServer<'a> {
     /// carries: the surface the `mcp` line stated — `--remote`, `--local`,
     /// `--snapshot` — and `--json`, since a client reads documents.
     #[must_use]
-    pub fn line(&self, words: &[&str]) -> Vec<String> {
-        let mut line: Vec<String> = words.iter().map(ToString::to_string).collect();
+    pub fn line<'w>(&'w self, words: &[&'w str]) -> Vec<&'w str> {
+        let mut line = words.to_vec();
         line.extend(self.session_line());
         line
     }
 
     /// The session's surface and `--json`.
     #[must_use]
-    pub fn session_line(&self) -> Vec<String> {
-        let mut line = Vec::new();
+    pub fn session_line(&self) -> Vec<&'a str> {
+        let session = self.session;
+        let mut line = Vec::with_capacity(7);
         for (option, value) in [
-            ("--remote", &self.session.remote),
-            ("--local", &self.session.local),
-            ("--snapshot", &self.session.snapshot),
+            ("--remote", &session.remote),
+            ("--local", &session.local),
+            ("--snapshot", &session.snapshot),
         ] {
             if let Some(value) = value {
-                line.push(option.to_string());
-                line.push(value.clone());
+                line.extend([option, value.as_str()]);
             }
         }
-        line.push("--json".to_string());
+        line.push("--json");
         line
     }
 
@@ -229,7 +245,7 @@ impl<'a> McpServer<'a> {
         let arguments = parameters.and_then(|given| given.get("arguments"));
         let line = match tools::line(name, arguments, &self.session_line()) {
             Ok(line) => line,
-            Err(problem) => return error(Some(id), code::INVALID_PARAMS, &problem),
+            Err(uncalled) => return error(Some(id), code::INVALID_PARAMS, &uncalled),
         };
 
         let (exit, output, error) = self.answered(&line);
@@ -244,7 +260,7 @@ impl<'a> McpServer<'a> {
             });
             json.boolean("isError", exit != 0);
             json.object("_meta", |json| {
-                json.string("xmip/scope", &scope);
+                json.string("xmip/scope", scope);
                 json.number("xmip/exit", exit);
             });
         })
@@ -293,30 +309,36 @@ fn acts(invocation: &Invocation) -> bool {
 
 // The scope a line asks at: its argument where that is a Xmip URI, else
 // its --location, else the root.
-fn scope(line: &[String]) -> String {
-    if let Some(argument) = line.get(1).filter(|argument| argument.starts_with("xmip:")) {
-        return argument.clone();
+fn scope(line: &[impl AsRef<str>]) -> &str {
+    if let Some(argument) = line
+        .get(1)
+        .map(AsRef::as_ref)
+        .filter(|argument| argument.starts_with("xmip:"))
+    {
+        return argument;
     }
 
     line.windows(2)
         .skip(1)
-        .find(|pair| pair[0] == "--location")
-        .map_or_else(|| ROOT.to_string(), |pair| pair[1].clone())
+        .find(|pair| pair[0].as_ref() == "--location")
+        .map_or(ROOT, |pair| pair[1].as_ref())
 }
 
 // What a command said: its document; where it failed, what it said on its
-// error writer too, as the operator would read both.
-fn said_by(exit: i32, output: &str, error: &str) -> String {
-    let mut said = output.trim_end().to_string();
-
-    if exit != 0 && !error.trim().is_empty() {
-        if !said.is_empty() {
-            said.push('\n');
+// error writer too, as the operator would read both. Written as it is
+// formatted, into the result's text.
+fn said_by<'a>(exit: i32, output: &'a str, error: &'a str) -> impl fmt::Display + 'a {
+    fmt::from_fn(move |f| {
+        let output = output.trim_end();
+        f.write_str(output)?;
+        if exit != 0 && !error.trim().is_empty() {
+            if !output.is_empty() {
+                f.write_str("\n")?;
+            }
+            f.write_str(error.trim_end())?;
         }
-        said.push_str(error.trim_end());
-    }
-
-    said
+        Ok(())
+    })
 }
 
 // A refusal `net::rpc` wrote, written again in this server's order: the
@@ -329,8 +351,4 @@ fn said(refused: &Value) -> String {
     let message = refused["error"]["message"].as_str().unwrap_or_default();
 
     error(id, code, message)
-}
-
-fn text(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes).into_owned()
 }

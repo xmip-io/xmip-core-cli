@@ -12,7 +12,7 @@ mod fake;
 #[path = "support/noun.rs"]
 mod noun_support;
 
-use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
 use action::{IDENTITY, IdentityObject, SETTING, SettingObject};
 use configure::fixture::test_cluster;
@@ -22,6 +22,7 @@ use observe::{
 use operate::surface::Asked;
 use operate::surface::acted::ActOutcome;
 use operate::surface::failed_message_list::{FailedMessageList, FailedPort};
+use xcore::wake::Revision;
 use xmip_core_cli::command::noun::acting::{self, Selected};
 use xmip_core_cli::run::Writers;
 
@@ -159,7 +160,7 @@ fn yes_asks_the_surface_once_with_every_object_the_action_applies_to() {
             "",
         );
 
-        let asked = surface.asked.lock().expect("asked");
+        let asked = std::mem::take(&mut *surface.asked.lock().expect("asked"));
         assert_eq!(asked.len(), 1, "{list}: one call");
         let (id, objects, who) = &asked[0];
         let declared = id.declared().map(|(_, declared)| declared.word());
@@ -291,7 +292,7 @@ fn acted(
     yes: bool,
 ) -> (i32, String) {
     let (mut output, mut error) = (Vec::new(), Vec::new());
-    let stop = AtomicBool::new(false);
+    let stop = Arc::new(Revision::new());
     let exit = acting::over(
         surface,
         action,
@@ -304,7 +305,7 @@ fn acted(
             stop: &stop,
         },
     );
-    let said = String::from_utf8([output, error].concat()).expect("UTF-8");
+    let said = String::from_utf8_lossy_owned([output, error].concat());
     (exit, said)
 }
 

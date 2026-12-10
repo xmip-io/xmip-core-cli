@@ -65,8 +65,12 @@ fn cluster() -> FakeSurface {
     ])
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a pattern the test wrote that selects nothing fails the test"
+)]
 fn chosen(surface: &FakeSurface) -> ScopeSelection {
-    ScopeSelection::of(surface, &pattern()).expect("the pattern selects")
+    ScopeSelection::of(surface, &pattern()).expect("the pattern should select")
 }
 
 fn lines(text: &str) -> Vec<&str> {
@@ -74,7 +78,7 @@ fn lines(text: &str) -> Vec<&str> {
 }
 
 fn text(output: Vec<u8>) -> String {
-    String::from_utf8(output).expect("UTF-8")
+    String::from_utf8_lossy_owned(output)
 }
 
 /// With `--json` the refusal is a document too, because a program that is

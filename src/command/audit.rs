@@ -12,6 +12,7 @@
 //! take is its REFUSED sentence, exit 2; a chain that breaks, a sealed
 //! fragment or a record not found exits 1.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
@@ -34,10 +35,16 @@ const HEADINGS: [&str; 7] = [
 /// Read back what `invocation` asks of the audit this executable's records
 /// go to.
 pub fn run(invocation: &Invocation, output: &mut dyn Write, error: &mut dyn Write) -> i32 {
-    let ask = invocation.audit.clone().unwrap_or_default();
+    let unasked;
+    let ask = if let Some(ask) = &invocation.audit {
+        ask
+    } else {
+        unasked = AuditAsk::default();
+        &unasked
+    };
     let directory = surface_open::audit_directory(&surface_open::document());
 
-    read_back(directory.as_deref(), &ask, invocation.json, output, error)
+    read_back(directory.as_deref(), ask, invocation.json, output, error)
 }
 
 /// Read back what `ask` asks of the audit kept in `directory` — or, where
@@ -77,7 +84,7 @@ pub fn read_back(
         .is_some_and(|record| !record.trim().is_empty());
     if one && read.records.is_empty() {
         let record = ask.record.as_deref().unwrap_or_default();
-        say(error, &format!("No record {record} in {}.", read.file));
+        say(error, &format_args!("No record {record} in {}.", read.file));
     }
 
     if json {
@@ -171,22 +178,22 @@ pub fn document(read: &AuditRead) -> String {
 fn write_text(output: &mut dyn Write, read: &AuditRead) {
     say(
         output,
-        &format!("{} of {} records in {}", read.matched, read.read, read.file),
+        &format_args!("{} of {} records in {}", read.matched, read.read, read.file),
     );
 
     if read.records.len() < read.matched {
         let last = read.offset + read.records.len();
-        say(
-            output,
-            &if read.records.is_empty() {
-                format!("none from offset {}", read.offset)
-            } else {
-                format!(
+        if read.records.is_empty() {
+            say(output, &format_args!("none from offset {}", read.offset));
+        } else {
+            say(
+                output,
+                &format_args!(
                     "showing {} to {last}; --offset {last} for the next page",
                     read.offset + 1
-                )
-            },
-        );
+                ),
+            );
+        }
     }
 
     if !read.groups.is_empty() {
@@ -206,7 +213,7 @@ fn write_text(output: &mut dyn Write, read: &AuditRead) {
         for group in &read.groups {
             say(
                 output,
-                &format!(
+                &format_args!(
                     "  {}  {}  {} records, {} warnings, {} errors, latest {}",
                     left(group.kind, kind),
                     left(&group.who, who),
@@ -224,7 +231,8 @@ fn write_text(output: &mut dyn Write, read: &AuditRead) {
     }
 
     say(output, "");
-    let mut rows = vec![HEADINGS.iter().map(ToString::to_string).collect::<Vec<_>>()];
+    let mut rows = Vec::with_capacity(read.records.len() + 1);
+    rows.push(HEADINGS.map(Cow::Borrowed));
     rows.extend(read.records.iter().map(row));
     text_table::write(output, "", &rows);
 }
@@ -249,7 +257,7 @@ fn write_record(output: &mut dyn Write, entry: &AuditEntry) {
     for (name, value) in fields {
         say(
             output,
-            &format!(
+            &format_args!(
                 "{}  {}",
                 left(name, 10),
                 english::value(value.unwrap_or_default())
@@ -273,19 +281,20 @@ fn table(output: &mut dyn Write, heading: &str, pairs: &BTreeMap<String, String>
         .max()
         .unwrap_or(0);
     for (key, value) in pairs {
-        say(output, &format!("  {}  {value}", left(key, width)));
+        say(output, &format_args!("  {}  {value}", left(key, width)));
     }
 }
 
-fn row(entry: &AuditEntry) -> Vec<String> {
-    vec![
-        english::to_the_second(&entry.at),
-        english::value(entry.node().unwrap_or_default()).to_string(),
-        entry.program.clone(),
-        entry.action.clone(),
-        entry.phase.clone(),
-        entry.severity.clone(),
-        entry.summary(),
+// One record as a row: what it holds is borrowed, what is worded is owned.
+fn row(entry: &AuditEntry) -> [Cow<'_, str>; 7] {
+    [
+        Cow::Owned(english::to_the_second(&entry.at)),
+        Cow::Borrowed(english::value(entry.node().unwrap_or_default())),
+        Cow::Borrowed(entry.program.as_str()),
+        Cow::Borrowed(entry.action.as_str()),
+        Cow::Borrowed(entry.phase.as_str()),
+        Cow::Borrowed(entry.severity.as_str()),
+        Cow::Owned(entry.summary()),
     ]
 }
 

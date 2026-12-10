@@ -17,6 +17,7 @@ pub mod message;
 pub mod secret;
 pub mod subscription;
 
+use std::fmt::Display;
 use std::io::Write;
 
 use operate::surface::OperatorSurface;
@@ -24,7 +25,6 @@ use xcore::Clock;
 
 use crate::command::Command;
 use crate::invocation::{Invocation, NounAsk};
-use crate::json::Json;
 use crate::run::Writers;
 
 /// Answer a noun's line over `surface`, as `who` where it acts.
@@ -35,7 +35,13 @@ pub fn answer(
     to: &mut Writers<'_>,
 ) -> i32 {
     let json = invocation.json;
-    let asked = invocation.noun.clone().unwrap_or_default();
+    let unasked;
+    let asked = if let Some(asked) = &invocation.noun {
+        asked
+    } else {
+        unasked = NounAsk::default();
+        &unasked
+    };
     let location = invocation.location.as_deref();
     let act = invocation.act;
     let how = (who, invocation.yes, json);
@@ -43,15 +49,15 @@ pub fn answer(
 
     match invocation.command {
         Command::EventSubscriptions => {
-            event_subscription::over(surface, &event_subscription::query(&asked), act, how, to)
+            event_subscription::over(surface, &event_subscription::query(asked), act, how, to)
         }
         Command::Subscriptions => {
-            subscription::over(surface, &subscription::query(&asked), act, how, to)
+            subscription::over(surface, &subscription::query(asked), act, how, to)
         }
         Command::DeadMessages => {
-            dead_message::over(surface, &dead_message::query(&asked), act, how, to)
+            dead_message::over(surface, &dead_message::query(asked), act, how, to)
         }
-        Command::Instances => instance::over(surface, &asked, act, how, to),
+        Command::Instances => instance::over(surface, asked, act, how, to),
         Command::Message => match act {
             Some(action) => message::over(
                 surface,
@@ -78,13 +84,8 @@ pub fn answer(
 
 /// A query the list does not take, said on `error` — as a document under
 /// `--json` — and exit 2.
-pub(crate) fn refused(said: &str, json: bool, error: &mut dyn Write) -> i32 {
-    let said = if json {
-        Json::document(|document| document.string("refused", said))
-    } else {
-        said.to_string()
-    };
-    crate::say(error, &said);
+pub(crate) fn refused(said: &(impl Display + ?Sized), json: bool, error: &mut dyn Write) -> i32 {
+    crate::refuse(error, said, json);
     2
 }
 

@@ -16,13 +16,16 @@
 
 mod opening;
 
+use std::fmt;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use audit_file::FileSink;
+use runtime::report::Unanswered;
 use serde_json::{Value, json};
 use xaudit::program_audit::ProgramAudit;
 
+use crate::command::joined;
 use crate::command_audit::PROGRAM;
 use crate::invocation::Invocation;
 use crate::invocation::report_arguments::ReportAsk;
@@ -47,25 +50,27 @@ const PRESENTING: [(&str, &str); 4] = [
 
 /// Where a program's records go: its name and its audit directory, `None`
 /// for the one the capability decides.
+#[derive(Debug)]
 pub struct Audited<'a> {
     pub program: &'a str,
     pub directory: Option<PathBuf>,
 }
 
 /// Answer the line's `report`, audited where this executable's records go.
-pub fn run(
-    invocation: &Invocation,
-    _audit: &ProgramAudit,
-    output: &mut dyn Write,
-    error: &mut dyn Write,
-) -> i32 {
+pub fn run(invocation: &Invocation, output: &mut dyn Write, error: &mut dyn Write) -> i32 {
     let audited = Audited {
         program: PROGRAM,
         directory: surface_open::audit_directory(&surface_open::document()),
     };
-    let asked = invocation.report.clone().unwrap_or_default();
+    let unasked;
+    let asked = if let Some(asked) = &invocation.report {
+        asked
+    } else {
+        unasked = ReportAsk::default();
+        &unasked
+    };
 
-    answer(&asked, &audited, invocation.json, output, error)
+    answer(asked, &audited, invocation.json, output, error)
 }
 
 /// Answer `asked`, each probe audited as `audited` says: exit 0, or 1 with
@@ -118,15 +123,16 @@ pub fn answer(
 
     let (text, opened) = match said {
         Ok(said) => said,
-        Err(refused) => {
-            say(
-                error,
-                &if json {
-                    Json::document(|json| json.string("refused", &refused))
-                } else {
-                    refused
-                },
-            );
+        // Refused or failed: the runtime's one sentence says which.
+        Err(Unanswered::Refused(refused) | Unanswered::Failed(refused)) => {
+            if json {
+                say(
+                    error,
+                    &Json::document(|json| json.string("refused", &refused)),
+                );
+            } else {
+                say(error, &refused);
+            }
             return 1;
         }
     };
@@ -136,6 +142,8 @@ pub fn answer(
         return 0;
     }
 
+    // The runtime's answer is its own document, JSON always: one that did
+    // not read would present nothing, as an empty answer does.
     let answer: Value = serde_json::from_str(&text).unwrap_or_default();
     match opened {
         Opened::Listed => listed(&answer, output),
@@ -153,11 +161,16 @@ enum Opened {
     Open,
 }
 
-// The publication at `path`, as its text; none where no path is given.
-fn published(path: Option<&str>) -> Result<Option<String>, String> {
+// The publication at `path`, as its text; none where no path is given. A
+// file that cannot be read fails, as the runtime's own refusal of a file
+// does.
+fn published(path: Option<&str>) -> Result<Option<String>, Unanswered> {
     path.map(|path| {
-        std::fs::read_to_string(path)
-            .map_err(|why| format!("FAILED: the publication {path} could not be read: {why}"))
+        std::fs::read_to_string(path).map_err(|why| {
+            Unanswered::Failed(format!(
+                "FAILED: the publication {path} could not be read: {why}"
+            ))
+        })
     })
     .transpose()
 }
@@ -166,50 +179,36 @@ fn published(path: Option<&str>) -> Result<Option<String>, String> {
 // first as every surface's library carries them (`operate::reports`), the
 // Regulation Report offering every regulation, each a module of its own,
 // its records audited under the program the arguments name, where they say.
-fn ask(act: &str, arguments: &Value) -> Result<String, String> {
+fn ask(act: &str, arguments: &Value) -> Result<String, Unanswered> {
     let audit =
         |program: &str, stated: Option<&Path>| ProgramAudit::new(program, FileSink::stated(stated));
     operate::reports::carried();
-    runtime::report::act(act, &arguments.to_string(), usize::MAX, &audit).map_err(|unanswered| {
-        match unanswered {
-            runtime::report::Unanswered::Refused(said)
-            | runtime::report::Unanswered::Failed(said) => said,
-        }
-    })
+    runtime::report::act(act, &arguments.to_string(), usize::MAX, &audit)
 }
 
 // Every Report, the kinds' words first.
 fn listed(answer: &Value, output: &mut dyn Write) {
-    let kinds = list(answer, "kinds");
     let entries = list(answer, "reports");
 
     say(
         output,
-        &format!("{} Report(s), each one of:", entries.len()),
+        &format_args!("{} Report(s), each one of:", entries.len()),
     );
-    let words: Vec<Vec<String>> = kinds
+    let words: Vec<[&str; 2]> = list(answer, "kinds")
         .iter()
-        .map(|kind| {
-            vec![
-                text(kind, "name").to_string(),
-                text(kind, "meaning").to_string(),
-            ]
-        })
+        .map(|kind| [text(kind, "name"), text(kind, "meaning")])
         .collect();
     text_table::write(output, "  ", &words);
     say(output, "");
 
-    let mut rows = vec![
-        ["kind", "report", "expect", "covers"]
-            .map(String::from)
-            .to_vec(),
-    ];
+    let mut rows = Vec::with_capacity(entries.len() + 1);
+    rows.push(["kind", "report", "expect", "covers"]);
     rows.extend(entries.iter().map(|entry| {
-        vec![
+        [
             kind_of(answer, entry, "name"),
-            text(entry, "name").to_string(),
-            text(entry, "expect").to_string(),
-            text(entry, "covers").to_string(),
+            text(entry, "name"),
+            text(entry, "expect"),
+            text(entry, "covers"),
         ]
     }));
     text_table::write(output, "  ", &rows);
@@ -219,58 +218,58 @@ fn listed(answer: &Value, output: &mut dyn Write) {
 // One entry, as the runtime listed it alone: what it is, and how it is
 // opened.
 fn shown(answer: &Value, output: &mut dyn Write) {
-    let Some(entry) = list(answer, "reports").first().cloned() else {
+    let Some(entry) = list(answer, "reports").first() else {
         return;
     };
-    let name = text(&entry, "name");
+    let name = text(entry, "name");
 
     say(
         output,
-        &format!(
+        &format_args!(
             "{name} — {}: {}",
-            kind_of(answer, &entry, "name"),
-            kind_of(answer, &entry, "meaning")
+            kind_of(answer, entry, "name"),
+            kind_of(answer, entry, "meaning")
         ),
     );
-    say(output, &format!("  {}", text(&entry, "covers")));
+    say(output, &format_args!("  {}", text(entry, "covers")));
     if let Some(expect) = entry["expect"].as_str() {
-        say(output, &format!("  Expect: {expect}"));
+        say(output, &format_args!("  Expect: {expect}"));
     }
     if let Some(reader) = entry["read_by"].as_str() {
-        say(
-            output,
-            &PRESENTING
-                .iter()
-                .find(|(read, _)| *read == reader)
-                .map_or_else(
-                    || format!("  Read by {reader}, which this command line does not present."),
-                    |(_, command)| format!("  Presented by: {command}"),
-                ),
-        );
+        match PRESENTING.iter().find(|(read, _)| *read == reader) {
+            Some((_, command)) => say(output, &format_args!("  Presented by: {command}")),
+            None => say(
+                output,
+                &format_args!("  Read by {reader}, which this command line does not present."),
+            ),
+        }
     }
     let parameter = entry["parameter"].as_object().map(|_| &entry["parameter"]);
     if let Some(parameter) = parameter {
         say(
             output,
-            &format!(
+            &format_args!(
                 "  {}: {}",
                 text(parameter, "name"),
-                strings(parameter, "choices").join(", ")
+                joined(strings(parameter, "choices"), ", ")
             ),
         );
     }
-    let levels = strings(&entry, "levels");
-    if !levels.is_empty() {
-        let choice = parameter.map_or_else(String::new, |named| {
-            format!(" --parameter <{}>", text(named, "name"))
+    if !list(entry, "levels").is_empty() {
+        let choice = fmt::from_fn(|f| match parameter {
+            Some(named) => write!(f, " --parameter <{}>", text(named, "name")),
+            None => Ok(()),
         });
-        say(output, &format!("  Levels: {}", levels.join("; ")));
         say(
             output,
-            &format!(
+            &format_args!("  Levels: {}", joined(strings(entry, "levels"), "; ")),
+        );
+        say(
+            output,
+            &format_args!(
                 "  Open it: xmip report \"{name}\" --configuration <path> [--node <node>]{choice} \
                  [--row <{}>]",
-                text(&entry, "row")
+                text(entry, "row")
             ),
         );
     }
@@ -281,27 +280,28 @@ fn shown(answer: &Value, output: &mut dyn Write) {
 fn unread(answer: &Value, output: &mut dyn Write) {
     if let Some(unread) = answer["unread"].as_str() {
         say(output, "");
-        say(output, &format!("  {unread}"));
+        say(output, &format_args!("  {unread}"));
     }
 }
 
 // The words of an entry's kind, as the list words it.
-fn kind_of(answer: &Value, entry: &Value, word: &str) -> String {
+fn kind_of<'v>(answer: &'v Value, entry: &Value, word: &str) -> &'v str {
     list(answer, "kinds")
         .iter()
         .find(|kind| kind["kind"] == entry["kind"])
-        .map_or_default(|kind| text(kind, word).to_string())
+        .map_or("", |kind| text(kind, word))
 }
 
-fn list(value: &Value, name: &str) -> Vec<Value> {
-    value[name].as_array().cloned().unwrap_or_default()
+// The array `name` of `value`, borrowed; none where it is no array.
+fn list<'v>(value: &'v Value, name: &str) -> &'v [Value] {
+    value[name].as_array().map_or_default(Vec::as_slice)
 }
 
-fn strings(value: &Value, name: &str) -> Vec<String> {
+// The texts of the array `name` of `value`; empty for one that is none.
+fn strings<'v>(value: &'v Value, name: &str) -> impl Iterator<Item = &'v str> + Clone + use<'v> {
     list(value, name)
         .iter()
-        .map(|one| one.as_str().unwrap_or_default().to_string())
-        .collect()
+        .map(|one| one.as_str().unwrap_or_default())
 }
 
 fn text<'v>(value: &'v Value, name: &str) -> &'v str {

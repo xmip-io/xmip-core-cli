@@ -8,11 +8,14 @@
 //! `--name`, `--message`, or `--instance` and `--kind`; and which of
 //! audit's words each takes.
 
+use std::borrow::Cow;
+
 use action::ActionId;
 use action::{Action, Actionable, ObjectType};
 use observe::{DeadMessage, EventSubscription, FailedMessage, Subscription};
 
 use crate::command::Command;
+use crate::invocation::Refused;
 
 /// The option that names an action, its word after it.
 pub const ACT: &str = "--act";
@@ -63,46 +66,47 @@ pub struct Selectors {
 /// none of them; else `Some`, with why the line cannot be obeyed where its
 /// value is missing.
 pub fn take_selector(
-    args: &[String],
+    args: &[&str],
     index: &mut usize,
     selectors: &mut Selectors,
-) -> Option<Result<(), String>> {
-    let option = args[*index].as_str();
-    let next = args.get(*index + 1);
+) -> Option<Result<(), Refused>> {
+    let option = args[*index];
+    let next = args.get(*index + 1).copied();
 
     let taken = match option {
-        ID => match next.and_then(|value| digits(value)) {
+        ID => match next.and_then(digits) {
             Some(number) => {
                 selectors.id = Some(number);
                 Ok(())
             }
-            None => Err("--id needs an Event subscription's number.".to_string()),
+            None => Err(Refused::from("--id needs an Event subscription's number.")),
         },
         NAME | MESSAGE | INSTANCE | KIND => match next.filter(|value| !value.trim().is_empty()) {
             Some(value) if option == NAME => {
-                selectors.name = Some(value.clone());
+                selectors.name = Some(value.to_string());
                 Ok(())
             }
             Some(value) if option == INSTANCE => {
-                selectors.instance = Some(value.clone());
+                selectors.instance = Some(value.to_string());
                 Ok(())
             }
             Some(value) if option == KIND => {
-                selectors.kind = Some(value.clone());
+                selectors.kind = Some(value.to_string());
                 Ok(())
             }
             Some(value) => {
-                selectors.message = Some(value.clone());
+                selectors.message = Some(value.to_string());
                 Ok(())
             }
-            None if option == NAME => Err("--name needs a Subscription's name.".to_string()),
+            None if option == NAME => Err(Refused::from("--name needs a Subscription's name.")),
             None if option == INSTANCE => {
-                Err("--instance needs an Instance's identifier.".to_string())
+                Err(Refused::from("--instance needs an Instance's identifier."))
             }
-            None if option == KIND => Err("--kind needs a kind: of an Instance, work-process, \
-                 receive-location or send-location; of a secret, password, key or certificate."
-                .to_string()),
-            None => Err("--message needs a Message's identifier.".to_string()),
+            None if option == KIND => Err(Refused::from(
+                "--kind needs a kind: of an Instance, work-process, receive-location or \
+                 send-location; of a secret, password, key or certificate.",
+            )),
+            None => Err(Refused::from("--message needs a Message's identifier.")),
         },
         _ => return None,
     };
@@ -120,11 +124,12 @@ fn digits(text: &str) -> Option<u64> {
         .flatten()
 }
 
-/// What a line asks to do to what it lists: the action's word, whether it
-/// is taken or only previewed, and whether a secret is set.
+/// What a line asks to do to what it lists: the action's word as the line
+/// says it, whether it is taken or only previewed, and whether a secret is
+/// set.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Acting {
-    pub act: Option<String>,
+pub struct Acting<'a> {
+    pub act: Option<&'a str>,
     pub yes: bool,
     pub set: bool,
 }
@@ -132,27 +137,26 @@ pub struct Acting {
 /// Take `--act <action>`, `--yes` or `--set` at `index` into `acting`:
 /// `None` where it is none of them; else `Some`, with why where `--act`
 /// names no action or a second one.
-pub fn take_act(
-    args: &[String],
+pub fn take_act<'a>(
+    args: &[&'a str],
     index: &mut usize,
-    acting: &mut Acting,
-) -> Option<Result<(), String>> {
-    match args[*index].as_str() {
+    acting: &mut Acting<'a>,
+) -> Option<Result<(), Refused>> {
+    match args[*index] {
         YES => acting.yes = true,
         SET => acting.set = true,
         ACT => {
-            let Some(word) = args.get(*index + 1).filter(|word| !word.trim().is_empty()) else {
-                return Some(Err(
+            let Some(&word) = args.get(*index + 1).filter(|word| !word.trim().is_empty()) else {
+                return Some(Err(Refused::from(
                     "--act needs an action: its name on the type of what is listed, as \
-                     'xmip help' says."
-                        .to_string(),
-                ));
+                     'xmip help' says.",
+                )));
             };
-            if acting.act.as_ref().is_some_and(|before| before != word) {
-                return Some(Err("--act names one action; name one.".to_string()));
+            if acting.act.is_some_and(|before| before != word) {
+                return Some(Err(Refused::from("--act names one action; name one.")));
             }
             *index += 1;
-            acting.act = Some(word.clone());
+            acting.act = Some(word);
         }
         _ => return None,
     }
@@ -181,31 +185,33 @@ pub fn listed_type(command: Command) -> Option<&'static ObjectType> {
 /// # Errors
 ///
 /// An action its type does not declare, refused naming the type's actions.
-pub fn action(command: Command, word: Option<&str>) -> Result<Option<ActionId>, String> {
+pub fn action(command: Command, word: Option<&str>) -> Result<Option<ActionId>, Refused> {
     let (Some(word), Some(of)) = (word, listed_type(command)) else {
         return Ok(None);
     };
-    of.action(word).map(|action| Some(action.id))
+    of.action(word)
+        .map(|action| Some(action.id))
+        .map_err(Refused::from)
 }
 
 /// Why a Journey named to `message` with no action cannot be obeyed: it is
 /// named only for an action on it, and `message` alone lists.
 #[must_use]
-pub fn unacted(command: Command, named: bool, act: Option<ActionId>) -> Option<String> {
+pub fn unacted(command: Command, named: bool, act: Option<ActionId>) -> Option<Refused> {
     (command == Command::Message && named && act.is_none()).then(|| {
         let of = <FailedMessage as Actionable>::TYPE;
         let words: Vec<String> = of.actions.iter().map(Action::word).collect();
-        format!(
+        Refused::from(format!(
             "'message <journey>' needs --act: {}; 'message' alone lists.",
             words.join(" or ")
-        )
+        ))
     })
 }
 
 /// The first of audit's options `command` does not take, said as the line's
 /// problem.
 #[must_use]
-pub fn foreign(command: Command, audit_options: &[String]) -> Option<String> {
+pub fn foreign(command: Command, audit_options: &[&str]) -> Option<Refused> {
     let takes = |option: &str| match command {
         Command::Message => MESSAGE_SHARED.contains(&option),
         Command::Secret => SECRET_SHARED.contains(&option),
@@ -221,20 +227,19 @@ pub fn foreign(command: Command, audit_options: &[String]) -> Option<String> {
     audit_options
         .iter()
         .find(|option| !takes(option))
-        .map(|option| format!("{option} only applies to 'audit'."))
+        .map(|&option| applies(option, "'audit'"))
 }
 
 /// The first of the nouns' options `command` does not take, said as the
 /// line's problem; `certificate`'s are its own to judge.
 #[must_use]
-pub fn stray(command: Command, noun_options: &[String]) -> Option<String> {
+pub fn stray(command: Command, noun_options: &[&str]) -> Option<Refused> {
     use crate::invocation::{certificate_arguments, report_arguments, secret_arguments};
 
-    for option in noun_options
+    for &option in noun_options
         .iter()
-        .filter(|option| !certificate_arguments::OPTIONS.contains(&option.as_str()))
+        .filter(|option| !certificate_arguments::OPTIONS.contains(*option))
     {
-        let option = option.as_str();
         let owner = if option == ID {
             (command != Command::EventSubscriptions).then_some("'event-subscriptions'")
         } else if option == NAME {
@@ -256,7 +261,7 @@ pub fn stray(command: Command, noun_options: &[String]) -> Option<String> {
         };
 
         if let Some(owner) = owner {
-            return Some(format!("{option} only applies to {owner}."));
+            return Some(applies(option, owner));
         }
     }
 
@@ -267,13 +272,28 @@ pub fn stray(command: Command, noun_options: &[String]) -> Option<String> {
 /// to a list of objects alone, `--yes` with `--act` alone, `--set` to
 /// `secret` alone.
 #[must_use]
-pub fn misplaced(command: Command, acting: &Acting) -> Option<String> {
+pub fn misplaced(command: Command, acting: &Acting<'_>) -> Option<Refused> {
     if acting.act.is_some() && listed_type(command).is_none() {
-        return Some(format!("--act only applies to {LISTS}."));
+        return Some(Refused::Applies {
+            option: Cow::Borrowed(ACT),
+            to: LISTS,
+        });
     }
     if acting.yes && acting.act.is_none() {
-        return Some("--yes takes the action --act names; name one.".to_string());
+        return Some(Refused::from(
+            "--yes takes the action --act names; name one.",
+        ));
     }
-    (acting.set && command != Command::Secret)
-        .then(|| "--set only applies to 'secret'.".to_string())
+    (acting.set && command != Command::Secret).then_some(Refused::Applies {
+        option: Cow::Borrowed(SET),
+        to: "'secret'",
+    })
+}
+
+// An option as the line typed it, which only applies to `owner`.
+fn applies(option: &str, owner: &'static str) -> Refused {
+    Refused::Applies {
+        option: Cow::Owned(option.to_string()),
+        to: owner,
+    }
 }

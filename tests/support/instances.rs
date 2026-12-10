@@ -11,7 +11,7 @@ use crate::noun_support::Published;
 /// `OrdersIn` on the same node, and one failed by a Message that waits in
 /// its queue; and the Receive Location `OrdersIn`, whose one Instance is
 /// that Message.
-pub fn published() -> (TestCluster, Published) {
+pub(crate) fn published() -> (TestCluster, Published) {
     let cluster = test_cluster();
     let text = format!(
         "node = \"{}\"\n\
@@ -85,7 +85,7 @@ pub fn published() -> (TestCluster, Published) {
 }
 
 /// The URI of `Order in parts` on the test cluster's first node.
-pub fn order_in_parts() -> String {
+pub(crate) fn order_in_parts() -> String {
     format!(
         "{}/WorkProcess/Order%20in%20parts",
         test_cluster().node_scope(0)
@@ -94,7 +94,7 @@ pub fn order_in_parts() -> String {
 
 /// The URI of the Receive Location `OrdersIn`, of its Receive Port
 /// `Orders`, on the test cluster's first node.
-pub fn orders_in() -> String {
+pub(crate) fn orders_in() -> String {
     format!(
         "{}/ReceivePort/Orders/ReceiveLocation/OrdersIn",
         test_cluster().node_scope(0)
@@ -103,7 +103,11 @@ pub fn orders_in() -> String {
 
 /// The places of the rows the Instances `ids` of `Order in parts` begin,
 /// each with its URI, in the list written.
-pub fn rows(text: &str, ids: &[&str]) -> Vec<usize> {
+#[expect(
+    clippy::panic,
+    reason = "a list without a row the test wrote fails the test, with the list"
+)]
+pub(crate) fn rows(text: &str, ids: &[&str]) -> Vec<usize> {
     let process = order_in_parts();
     ids.iter()
         .map(|id| {
@@ -115,11 +119,11 @@ pub fn rows(text: &str, ids: &[&str]) -> Vec<usize> {
 }
 
 /// The name of the test cluster's first node, as a path shows it.
-pub fn first_node(cluster: &TestCluster) -> String {
+pub(crate) fn first_node(cluster: &TestCluster) -> String {
     cluster.node(0).name.clone()
 }
 
 /// The row the Instance `id` heads.
-pub fn row<'a>(text: &'a str, id: &str) -> &'a str {
+pub(crate) fn row<'a>(text: &'a str, id: &str) -> &'a str {
     text.lines().nth(rows(text, &[id])[0]).unwrap_or_default()
 }

@@ -269,7 +269,7 @@ fn write_row(output: &mut dyn Write, item: &ScopeItem, why: bool) {
     let mood = english::mood_or_nothing(item.health);
     say(
         output,
-        &format!(
+        &format_args!(
             "{}  {}  {}",
             left(mood, 9),
             item.scope,
@@ -280,12 +280,12 @@ fn write_row(output: &mut dyn Write, item: &ScopeItem, why: bool) {
     // What the node is for, by the roles it declares (ADR-0056, amendment
     // 2026-11-13).
     for line in item.purpose.split('\n').filter(|line| !line.is_empty()) {
-        say(output, &format!("  {line}"));
+        say(output, &format_args!("  {line}"));
     }
 
     // From and to, as the runtime says them (ADR-0052, amendment 2026-11-11).
     if let Some(path) = item.from_to.as_ref().filter(|path| !path.hops.is_empty()) {
-        say(output, &format!("  {}", path.line));
+        say(output, &format_args!("  {}", path.line));
     }
 
     // The pressure on what a node bounds (ADR-0076 clause 5): one line, or,
@@ -293,10 +293,13 @@ fn write_row(output: &mut dyn Write, item: &ScopeItem, why: bool) {
     if item.pressure.has_values() {
         if why {
             for line in measure::explained(&item.pressure) {
-                say(output, &format!("  {line}"));
+                say(output, &format_args!("  {line}"));
             }
         } else {
-            say(output, &format!("  {}", english::pressure(&item.pressure)));
+            say(
+                output,
+                &format_args!("  {}", english::pressure(&item.pressure)),
+            );
         }
     }
 
@@ -306,7 +309,7 @@ fn write_row(output: &mut dyn Write, item: &ScopeItem, why: bool) {
 
     // What the mood means, the tooltip a GUI gives it, beside its evidence.
     if let Some(health) = item.health {
-        say(output, &format!("  {}", english::mood_meaning(health)));
+        say(output, &format_args!("  {}", english::mood_meaning(health)));
     }
 
     if item.evidence.is_empty() {
@@ -314,8 +317,8 @@ fn write_row(output: &mut dyn Write, item: &ScopeItem, why: bool) {
     }
 
     match (&item.worst, item.is_container) {
-        (Some(worst), true) => say(output, &format!("  worst {worst}: {}", item.evidence)),
-        _ => say(output, &format!("  {}", item.evidence)),
+        (Some(worst), true) => say(output, &format_args!("  worst {worst}: {}", item.evidence)),
+        _ => say(output, &format_args!("  {}", item.evidence)),
     }
 }
 

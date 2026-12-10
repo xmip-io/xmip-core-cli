@@ -6,6 +6,8 @@
 //! (`acting`). Which entries and in what order is `DeadMessageQuery`'s,
 //! the one every surface asks.
 
+use std::borrow::Cow;
+
 use action::ActionId;
 use observe::DeadMessage;
 use operate::surface::OperatorSurface;
@@ -133,14 +135,15 @@ fn listed(
 
     crate::say(
         to.output,
-        &format!(
+        &format_args!(
             "{} Message(s) in the Dead Message Queue — {source}",
             chosen.len()
         ),
     );
 
     if !chosen.is_empty() {
-        let mut rows = vec![HEADINGS.map(String::from).to_vec()];
+        let mut rows = Vec::with_capacity(chosen.len() + 1);
+        rows.push(HEADINGS.map(Cow::Borrowed));
         rows.extend(chosen.iter().map(row));
         text_table::write(to.output, "  ", &rows);
     }
@@ -148,14 +151,15 @@ fn listed(
     0
 }
 
-fn row(entry: &DeadMessage) -> Vec<String> {
-    vec![
-        age(entry.received_unix_nanos),
-        entry.message.clone(),
-        query::cluster_of(entry),
-        query::node_name(entry),
-        entry.location.clone(),
-        entry.declines.len().to_string(),
+// One entry as a row: what it holds is borrowed, what is worded is owned.
+fn row(entry: &DeadMessage) -> [Cow<'_, str>; 6] {
+    [
+        Cow::Owned(age(entry.received_unix_nanos)),
+        Cow::Borrowed(entry.message.as_str()),
+        Cow::Owned(query::cluster_of(entry)),
+        Cow::Owned(query::node_name(entry)),
+        Cow::Borrowed(entry.location.as_str()),
+        Cow::Owned(entry.declines.len().to_string()),
     ]
 }
 
@@ -163,14 +167,14 @@ fn row(entry: &DeadMessage) -> Vec<String> {
 fn open(entry: &DeadMessage, to: &mut Writers<'_>) {
     crate::say(
         to.output,
-        &format!(
+        &format_args!(
             "Message {} in the Dead Message Queue of {}",
             entry.message, entry.node
         ),
     );
     crate::say(
         to.output,
-        &format!(
+        &format_args!(
             "  received at {}, {}, place {}",
             entry.location,
             time::round_trip(entry.received_unix_nanos),
@@ -184,11 +188,10 @@ fn open(entry: &DeadMessage, to: &mut Writers<'_>) {
 
 fn section(to: &mut Writers<'_>, heading: &str, pairs: &[[String; 2]]) {
     if pairs.is_empty() {
-        crate::say(to.output, &format!("  {heading}: none"));
+        crate::say(to.output, &format_args!("  {heading}: none"));
         return;
     }
 
-    crate::say(to.output, &format!("  {heading}:"));
-    let rows: Vec<Vec<String>> = pairs.iter().map(|pair| pair.to_vec()).collect();
-    text_table::write(to.output, "    ", &rows);
+    crate::say(to.output, &format_args!("  {heading}:"));
+    text_table::write(to.output, "    ", pairs);
 }

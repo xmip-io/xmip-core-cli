@@ -6,6 +6,8 @@
 //! (`acting`). Which ones and in what order is `SubscriptionQuery`'s, the
 //! one every surface asks.
 
+use std::borrow::Cow;
+
 use action::ActionId;
 use observe::Subscription;
 use operate::surface::OperatorSurface;
@@ -128,7 +130,7 @@ fn listed(
         .fold(0u64, |sum, entry| sum.wrapping_add(entry.held));
     crate::say(
         to.output,
-        &format!(
+        &format_args!(
             "{} Subscription(s), {paused} paused, {} held — {source}",
             chosen.len(),
             english::figure(Some(held))
@@ -136,7 +138,8 @@ fn listed(
     );
 
     if !chosen.is_empty() {
-        let mut rows = vec![HEADINGS.map(String::from).to_vec()];
+        let mut rows = Vec::with_capacity(chosen.len() + 1);
+        rows.push(HEADINGS.map(Cow::Borrowed));
         rows.extend(chosen.iter().map(row));
         text_table::write(to.output, "  ", &rows);
     }
@@ -144,17 +147,19 @@ fn listed(
     0
 }
 
-fn row(entry: &Subscription) -> Vec<String> {
-    vec![
-        entry.name.clone(),
-        query::cluster_of(entry),
-        query::node_name(entry),
-        entry.filter.clone(),
-        entry.destination.clone(),
-        entry.send_ports.join(", "),
-        entry.state.word().to_string(),
-        english::figure(Some(entry.picked_up)),
-        english::figure(Some(entry.held)),
-        age(entry.since_unix_nanos),
+// One Subscription as a row: what it holds is borrowed, what is worded is
+// owned, as a cell is measured before it is written.
+fn row(entry: &Subscription) -> [Cow<'_, str>; 10] {
+    [
+        Cow::Borrowed(entry.name.as_str()),
+        Cow::Owned(query::cluster_of(entry)),
+        Cow::Owned(query::node_name(entry)),
+        Cow::Borrowed(entry.filter.as_str()),
+        Cow::Borrowed(entry.destination.as_str()),
+        Cow::Owned(entry.send_ports.join(", ")),
+        Cow::Borrowed(entry.state.word()),
+        Cow::Owned(english::figure(Some(entry.picked_up))),
+        Cow::Owned(english::figure(Some(entry.held))),
+        Cow::Owned(age(entry.since_unix_nanos)),
     ]
 }

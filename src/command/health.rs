@@ -21,8 +21,11 @@ use crate::invocation::Invocation;
 use crate::json::Json;
 use crate::run::Writers;
 use crate::say;
-use crate::text_table::{left, right};
+use crate::text_table::left;
 use crate::time;
+
+/// What opens each line beneath a row: as wide as its mood and severity.
+const GAP: &str = "              ";
 
 /// What the line asks: a follow, or one answer.
 pub fn over(
@@ -178,42 +181,40 @@ fn write_text(
     let Some(worst) = scope_tree::worst(records) else {
         return;
     };
-    let gap = " ".repeat(14);
 
     // The banner: the scope, its rollup, and — when Holding — why, on the
-    // spot. The word alone is not a state an operator can act on.
+    // spot. The word alone is not a state an operator can act on. A
+    // severity is digits, each one column wide.
     say(
         output,
-        &format!(
-            "{} {}  {scope}",
-            left(english::mood(rollup), 9),
-            right("", 3)
-        ),
+        &format_args!("{} {:3}  {scope}", left(english::mood(rollup), 9), ""),
     );
     if rollup == Health::Holding {
         say(
             output,
-            &format!("{gap} {} at {}", english::mood(worst.health), worst.scope),
+            &format_args!("{GAP} {} at {}", english::mood(worst.health), worst.scope),
         );
         if !worst.evidence.is_empty() {
-            say(output, &format!("{gap} {}", worst.evidence));
+            say(output, &format_args!("{GAP} {}", worst.evidence));
         }
     }
-    say(output, &format!("{gap} source {}", surface.source()));
+    say(output, &format_args!("{GAP} source {}", surface.source()));
     let named = ClusterNamed::of(surface);
     if !named.shown().is_empty() {
         // What a tooltip carries, said beside it where the publisher names
         // the cluster for a person.
-        let shown = if named.naming.said() {
-            format!("{} ({})", named.shown(), named.title())
+        if named.naming.said() {
+            say(
+                output,
+                &format_args!("{GAP} cluster {} ({})", named.shown(), named.title()),
+            );
         } else {
-            named.shown().to_string()
-        };
-        say(output, &format!("{gap} cluster {shown}"));
+            say(output, &format_args!("{GAP} cluster {}", named.shown()));
+        }
     }
     let run = surface.run();
     if run.said() {
-        say(output, &format!("{gap} run {}", run.line()));
+        say(output, &format_args!("{GAP} run {}", run.line()));
     }
     say(output, "");
 
@@ -221,25 +222,20 @@ fn write_text(
         let mood = english::mood(each.health);
         say(
             output,
-            &format!(
-                "{} {}  {}",
-                left(mood, 9),
-                right(&each.severity.to_string(), 3),
-                each.scope
-            ),
+            &format_args!("{} {:>3}  {}", left(mood, 9), each.severity, each.scope),
         );
         if !each.evidence.is_empty() {
-            say(output, &format!("{gap} {}", each.evidence));
+            say(output, &format_args!("{GAP} {}", each.evidence));
         }
         // From and to on every observation (ADR-0052, amendment 2026-11-11).
         let path = surface.ends(&each.scope);
         if !path.hops.is_empty() {
-            say(output, &format!("{gap} {}", path.line));
+            say(output, &format_args!("{GAP} {}", path.line));
         }
         say(
             output,
-            &format!(
-                "{gap} observed {}",
+            &format_args!(
+                "{GAP} observed {}",
                 time::round_trip(each.observed_unix_nanos)
             ),
         );

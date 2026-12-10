@@ -8,23 +8,27 @@
 //! resource, its description `xmip-core-node`'s `executable` (ADR-0053,
 //! amendment 2026-12-06).
 
+use std::error::Error;
 use std::ffi::OsStr;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 const DOCUMENT: &str = "cli.toml";
 
-fn main() {
-    println!("cargo::rerun-if-changed={DOCUMENT}");
-    if let Err(problem) = node::executable::linked(
+// A build script speaks to cargo on its standard output, an instruction a
+// line, locked once for all of them; a resource that cannot be linked fails
+// the build in its words.
+fn main() -> Result<(), Box<dyn Error>> {
+    let mut cargo = std::io::stdout().lock();
+    writeln!(cargo, "cargo::rerun-if-changed={DOCUMENT}")?;
+    node::executable::linked(
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION"),
         file::linked::icons("src/icon"),
         file::linked::link,
-    ) {
-        panic!("{problem}");
-    }
+    )?;
     let Ok(root) = std::env::var("CARGO_MANIFEST_DIR") else {
-        return;
+        return Ok(());
     };
     let root = PathBuf::from(root);
 
@@ -35,10 +39,17 @@ fn main() {
                 .and_then(|file| file.modified())
                 .ok()
         };
-        if written(&root.join(DOCUMENT)) > written(&placed) {
-            let _ = std::fs::copy(root.join(DOCUMENT), placed);
+        if written(&root.join(DOCUMENT)) > written(&placed)
+            && let Err(problem) = std::fs::copy(root.join(DOCUMENT), &placed)
+        {
+            writeln!(
+                cargo,
+                "cargo::warning={DOCUMENT} was not copied to {}: {problem}",
+                placed.display()
+            )?;
         }
     }
+    Ok(())
 }
 
 // The profile's folder the executable is built into: the one holding the

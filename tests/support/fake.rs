@@ -2,10 +2,13 @@
 //! what an act comes to, every answer composed by the surface's own rules,
 //! as the command line's tests have always read.
 
+// `allow`, not `expect`: each test file mounts this module and uses its own
+// part, so what is dead differs from one test crate to the next, and an
+// `expect` would go unfulfilled in a crate that uses every part.
 #![allow(dead_code, reason = "each test file uses its own part of the fake")]
 
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use action::ActionId;
 use observe::{Count, Counted, DeadMessage, EventSubscription, Health, HealthRecord};
@@ -14,23 +17,25 @@ use operate::surface::acted::{ActOutcome, Acted, ScopeAction, ScopeOperation};
 use operate::surface::failed_message_list::FailedMessageList;
 use operate::surface::run_header::RunHeader;
 use operate::surface::scope_tree;
-use operate::surface::{Asked, OperatorSurface, SurfaceChange};
+use operate::surface::{Asked, OperatorSurface, SurfaceChange, stopped};
+use xcore::lock::Locked;
+use xcore::wake::Revision;
 use xmip_core_cli::invocation::Invocation;
 use xmip_core_cli::run::{self, Writers};
 use xmip_core_cli::surface_open::Surface;
 
 /// When every record a fake holds was observed: 2026-09-11T12:00:00Z.
-pub const SEEN: i64 = 1_789_128_000 * 1_000_000_000;
+pub(crate) const SEEN: i64 = 1_789_128_000 * 1_000_000_000;
 
 /// What the fake says it is.
-pub const SOURCE: &str = "FAKE — a test wrote these";
+pub(crate) const SOURCE: &str = "FAKE — a test wrote these";
 
 /// What a fake tells each read: its count, and the records about to be
 /// read, which it may change.
-pub type OnRead = Box<dyn Fn(usize, &Mutex<Vec<HealthRecord>>) + Send + Sync>;
+pub(crate) type OnRead = Box<dyn Fn(usize, &Mutex<Vec<HealthRecord>>) + Send + Sync>;
 
 /// A surface a test wrote.
-pub struct FakeSurface {
+pub(crate) struct FakeSurface {
     pub records: Mutex<Vec<HealthRecord>>,
     /// Each counted kind's figure, the last given standing.
     pub measurements: Vec<(Counted, u64)>,
@@ -55,7 +60,7 @@ pub struct FakeSurface {
 
 impl FakeSurface {
     /// A fake holding `records`.
-    pub fn new(records: Vec<HealthRecord>) -> Self {
+    pub(crate) fn new(records: Vec<HealthRecord>) -> Self {
         Self {
             records: Mutex::new(records),
             measurements: Vec::new(),
@@ -84,8 +89,9 @@ impl OperatorSurface for FakeSurface {
         if let Some(told) = &self.on_read {
             told(reads, &self.records);
         }
-        let records = self.records.lock().expect("records");
-        let beneath: Vec<HealthRecord> = records
+        let beneath: Vec<HealthRecord> = self
+            .records
+            .locked()
             .iter()
             .filter(|record| scope_tree::beneath(&record.scope, scope))
             .cloned()
@@ -137,9 +143,9 @@ impl OperatorSurface for FakeSurface {
         self.started.clone()
     }
 
-    fn watch(&self, stop: &AtomicBool, each: &mut dyn FnMut(&SurfaceChange)) {
+    fn watch(&self, stop: &Arc<Revision>, each: &mut dyn FnMut(&SurfaceChange)) {
         let mut revision = 0;
-        while !stop.load(Ordering::Acquire) {
+        while !stopped(stop) {
             each(&SurfaceChange {
                 revision,
                 source: SOURCE.to_string(),
@@ -172,8 +178,7 @@ impl OperatorSurface for FakeSurface {
     // Recorded, and what `acted` says for every object.
     fn act(&self, action: ActionId, objects: &[Asked], who: &str) -> Vec<Acted> {
         self.asked
-            .lock()
-            .expect("asked")
+            .locked()
             .push((action, objects.to_vec(), who.to_string()));
         let acted = Acted {
             outcome: self.acted.0,
@@ -188,7 +193,7 @@ impl OperatorSurface for FakeSurface {
 }
 
 /// A leaf at `scope`, observed when every fake record was.
-pub fn leaf(scope: &str, health: Health, severity: u8, evidence: &str) -> HealthRecord {
+pub(crate) fn leaf(scope: &str, health: Health, severity: u8, evidence: &str) -> HealthRecord {
     HealthRecord {
         scope: scope.to_string(),
         health,
@@ -199,32 +204,29 @@ pub fn leaf(scope: &str, health: Health, severity: u8, evidence: &str) -> Health
 }
 
 /// What a command answered: its exit, its output and its error.
-pub struct Answered {
+pub(crate) struct Answered {
     pub exit: i32,
     pub output: String,
     pub error: String,
 }
 
 /// `line` answered over `surface`, as the executable answers it.
-pub fn answered(line: &[&str], surface: impl Fn() -> Surface) -> Answered {
-    let args: Vec<String> = line.iter().map(ToString::to_string).collect();
-    let invocation = match Invocation::parse(&args) {
+pub(crate) fn answered(line: &[&str], surface: impl Fn() -> Surface) -> Answered {
+    let invocation = match Invocation::parse(line) {
         Ok(invocation) => invocation,
         Err(problem) => {
             return Answered {
                 exit: 2,
                 output: String::new(),
-                error: problem,
+                error: problem.to_string(),
             };
         }
     };
-    let audit = xaudit::program_audit::ProgramAudit::new("xmip-test", None::<audit_file::FileSink>);
     let (mut output, mut error, mut input) = (Vec::new(), Vec::new(), std::io::empty());
-    let stop = AtomicBool::new(false);
+    let stop = Arc::new(Revision::new());
     let open = |_: &Invocation| Ok(surface());
     let exit = run::answer(
         &invocation,
-        &audit,
         &open,
         &mut Writers {
             output: &mut output,
@@ -236,7 +238,7 @@ pub fn answered(line: &[&str], surface: impl Fn() -> Surface) -> Answered {
 
     Answered {
         exit,
-        output: String::from_utf8(output).expect("UTF-8"),
-        error: String::from_utf8(error).expect("UTF-8"),
+        output: String::from_utf8_lossy_owned(output),
+        error: String::from_utf8_lossy_owned(error),
     }
 }

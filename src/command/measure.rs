@@ -13,8 +13,10 @@
 //! the figures and the scope, so a program computes the rate exactly from
 //! two documents.
 
+use std::fmt;
 use std::io::Write;
 
+use observe::Counted;
 use operate::surface::OperatorSurface;
 use operate::surface::english;
 use operate::surface::figures::{Figures, KINDS};
@@ -66,9 +68,12 @@ pub fn selected(
     for scope in &chosen.scopes {
         let (figures, pressure) = (surface.figures(scope), surface.pressure(scope));
         measured |= figures.has_values() || pressure.has_values();
-        say(output, &format!("{scope}  {}", english::figures(&figures)));
+        say(
+            output,
+            &format_args!("{scope}  {}", english::figures(&figures)),
+        );
         if pressure.has_values() {
-            say(output, &format!("  {}", english::pressure(&pressure)));
+            say(output, &format_args!("  {}", english::pressure(&pressure)));
         }
     }
 
@@ -104,27 +109,37 @@ pub fn run(
 
     say(output, &english::figures(&figures));
     for line in explained(&pressure) {
-        say(output, &format!("  {line}"));
+        say(output, &format_args!("  {line}"));
     }
     0
 }
 
 /// Each pressure figure published, a line each: its word, its figure and
 /// what it means (`observe::Figure`'s description), what a text surface
-/// says where a screen gives a tooltip.
-#[must_use]
-pub fn explained(pressure: &PressureFigures) -> Vec<String> {
+/// says where a screen gives a tooltip; each written as it is formatted.
+pub fn explained(pressure: &PressureFigures) -> impl Iterator<Item = Explained> {
     pressure
         .published()
-        .map(|(counted, value)| {
-            format!(
-                "{} {}  {}",
-                english::kind(counted),
-                english::figure(Some(value)),
-                english::meaning(counted)
-            )
-        })
-        .collect()
+        .map(|(counted, value)| Explained { counted, value })
+}
+
+/// One pressure figure published, with what it means: [`explained`].
+#[derive(Clone, Copy, Debug)]
+pub struct Explained {
+    counted: Counted,
+    value: u64,
+}
+
+impl fmt::Display for Explained {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} {}  {}",
+            english::kind(self.counted),
+            english::figure(Some(self.value)),
+            english::meaning(self.counted)
+        )
+    }
 }
 
 /// What the argument selected, as one document.

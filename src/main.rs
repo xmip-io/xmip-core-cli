@@ -7,6 +7,7 @@
 //! that could not be obeyed, and anything unhandled — which then ends the
 //! process as it would have.
 
+use std::borrow::Cow;
 use std::io::Write;
 use std::process::ExitCode;
 
@@ -23,9 +24,9 @@ fn main() -> ExitCode {
 
     let invocation = match Invocation::parse(&args) {
         Ok(invocation) => invocation,
-        Err(problem) => {
-            xmip_core_cli::say(&mut std::io::stderr(), &problem);
-            command_audit::refused(&audit, &problem);
+        Err(refused) => {
+            xmip_core_cli::say(&mut std::io::stderr(), &refused);
+            command_audit::refused(&audit, &refused.to_string());
             return ExitCode::from(2);
         }
     };
@@ -48,28 +49,35 @@ fn answer(
 ) -> i32 {
     let document = surface_open::document();
     let location = if invocation.argument.starts_with("xmip:") {
-        invocation.argument.clone()
+        invocation.argument.as_str()
     } else {
         invocation
             .remote
-            .clone()
-            .unwrap_or_else(|| operate::surface::scope_tree::ROOT.to_string())
+            .as_deref()
+            .unwrap_or(operate::surface::scope_tree::ROOT)
     };
-    let _declared = declared(&location, &surface_open::purpose(&document));
+    let _declared = declared(location, surface_open::purpose(&document));
     let mut input = std::io::stdin();
 
     if invocation.command == Command::Mcp {
         return mcp::server::serve(invocation, audit, &surface_open::open, said);
     }
 
-    let mut output = std::io::stdout();
+    // The one place the answer reaches standard output: locked once for the
+    // whole answer, and flushed once when it is written.
+    let mut output = std::io::stdout().lock();
     let mut to = Writers {
         output: &mut output,
         error: said,
         input: &mut input,
         stop: interrupt::stop(),
     };
-    let exit = run::answer(invocation, audit, &surface_open::open, &mut to);
+    let exit = run::answer(invocation, &surface_open::open, &mut to);
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "an answer standard output no longer takes, as a closed pipe does, has nothing \
+                  more to be written to; the exit is the answer's"
+    )]
     let _ = output.flush();
     exit
 }
@@ -94,8 +102,8 @@ struct Echoed {
 }
 
 impl Echoed {
-    fn text(&self) -> String {
-        String::from_utf8_lossy(&self.kept).into_owned()
+    fn text(&self) -> Cow<'_, str> {
+        String::from_utf8_lossy(&self.kept)
     }
 }
 

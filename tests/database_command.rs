@@ -8,16 +8,22 @@ use xmip_core_cli::command::database;
 use xmip_core_cli::invocation::Invocation;
 use xmip_core_cli::invocation::database_arguments::DatabaseAsk;
 
-fn line(words: &[&str]) -> Vec<String> {
-    words.iter().map(ToString::to_string).collect()
-}
-
+#[expect(
+    clippy::expect_used,
+    reason = "a line the test wrote that does not parse fails the test"
+)]
 fn parse(words: &[&str]) -> Invocation {
-    Invocation::parse(&line(words)).expect("a line that can be obeyed")
+    Invocation::parse(words).expect("the line should be obeyed")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a line the test wrote to be refused that parses fails the test"
+)]
 fn refused(words: &[&str]) -> String {
-    Invocation::parse(&line(words)).expect_err("a line that cannot be obeyed")
+    Invocation::parse(words)
+        .expect_err("the line should be refused")
+        .to_string()
 }
 
 #[test]

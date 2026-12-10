@@ -19,12 +19,20 @@ fn audit(directory: &Path) -> ProgramAudit {
     ProgramAudit::new(PROGRAM, FileSink::stated(Some(directory)))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "an audit the test made that keeps no record fails the test"
+)]
 fn records(directory: &Path) -> String {
-    std::fs::read_to_string(directory.join("audit.toml")).expect("records")
+    std::fs::read_to_string(directory.join("audit.toml")).expect("the records should be kept")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a line the test wrote that does not parse fails the test"
+)]
 fn line(words: &[&str]) -> Invocation {
-    Invocation::parse(&words.iter().map(ToString::to_string).collect::<Vec<_>>()).expect("parsed")
+    Invocation::parse(words).expect("the line should be obeyed")
 }
 
 #[test]

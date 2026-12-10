@@ -2,7 +2,7 @@
 //! 29 writes them — each list and each Instance by its URI and the steps a
 //! person drills it by, each hop by the URI of its Definition on the node
 //! that took it (`operate::surface::instance_uri`; ADR-0066, amendment
-//! 2026-12-09).
+//! 2026-12-09) — and one Instance opened.
 
 use observe::{WorkProcessInstance, WorkProcessInstances};
 use operate::surface::english;
@@ -48,7 +48,7 @@ pub fn document(source: &str, chosen: &[WorkProcessInstances], now: i64) -> Stri
 
 /// What a list says of its Definition: the node that runs it, its kind,
 /// its name, its Port, and its URI with its steps.
-pub fn list_members(json: &mut Json, list: &WorkProcessInstances) {
+pub(super) fn list_members(json: &mut Json, list: &WorkProcessInstances) {
     json.string("node", &list.node);
     json.string("kind", list.kind.word());
     json.string("kind_name", kind_name(list.kind));
@@ -73,7 +73,12 @@ fn uri_members(json: &mut Json, uri: &InstanceUri) {
 }
 
 /// One Instance's members, `one` of `list`.
-pub fn instance(json: &mut Json, list: &WorkProcessInstances, one: &WorkProcessInstance, now: i64) {
+pub(super) fn instance(
+    json: &mut Json,
+    list: &WorkProcessInstances,
+    one: &WorkProcessInstance,
+    now: i64,
+) {
     let path = InstancePath::of(&one.path);
     let ran = duration_nanos(one, now);
     json.string("instance", &one.instance);
@@ -126,6 +131,7 @@ pub fn instance(json: &mut Json, list: &WorkProcessInstances, one: &WorkProcessI
     json.string("duration", &english::lasted(ran));
 }
 
+/// The `pairs` as an array `name` of objects, each a name and a value.
 fn pairs_of(json: &mut Json, name: &str, pairs: &[[String; 2]]) {
     json.array(name, |json| {
         for [key, value] in pairs {

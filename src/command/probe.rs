@@ -7,13 +7,15 @@
 //! whether it conforms, are the probe's answers, the ones
 //! `Get-XmipModuleDescriptor` reports too.
 
+use std::fmt::Display;
 use std::io::Write;
 use std::path::Path;
 
 use abi::ffi::status;
-use abi::status_meaning;
 use operate::module_probe;
 
+use crate::command;
+use crate::command::status::Named;
 use crate::json::Json;
 use crate::say;
 use crate::text_table::left;
@@ -21,15 +23,14 @@ use crate::text_table::left;
 /// Probe one module library.
 pub fn run(library: &str, json: bool, output: &mut dyn Write, error: &mut dyn Write) -> i32 {
     if !Path::new(library).is_file() {
-        say(error, &format!("No file at {library}."));
+        say(error, &format_args!("No file at {library}."));
         return 2;
     }
 
-    let full = std::path::absolute(library).unwrap_or_else(|_| library.into());
-    let result = module_probe::probe(&full.display().to_string());
+    let result = module_probe::probe(&command::full(library).to_string_lossy());
 
     for line in &result.log {
-        say(error, &format!("  {line}"));
+        say(error, &format_args!("  {line}"));
     }
 
     // Whether it loaded at all is the probe's answer too, the one the
@@ -40,20 +41,19 @@ pub fn run(library: &str, json: bool, output: &mut dyn Write, error: &mut dyn Wr
     }
 
     if result.status != status::OK {
-        let named = status_meaning::name(result.status)
-            .map_or_else(|| result.status.to_string(), str::to_string);
         say(
             error,
-            &format!(
-                "{} returned {named} — {}",
+            &format_args!(
+                "{} returned {} — {}",
                 abi::XMIP_ENTRYPOINT,
+                Named(result.status),
                 result.last_error
             ),
         );
         if result.status == status::UNSUPPORTED {
             say(
                 error,
-                &format!(
+                &format_args!(
                     "That is the answer a module gives when it cannot speak abi_version {}.",
                     abi::XMIP_ABI_VERSION
                 ),
@@ -77,16 +77,16 @@ pub fn run(library: &str, json: bool, output: &mut dyn Write, error: &mut dyn Wr
             }),
         );
     } else {
-        let rows = [
-            ("provider", shown(&result.provider, "(empty)")),
-            ("module", shown(&result.module, "(empty)")),
-            ("standard", shown(&result.standard, "(none)")),
-            ("abi version", result.abi_version.to_string()),
-            ("trait version", result.trait_version.clone()),
-            ("module version", result.module_version.clone()),
+        let rows: [(&str, &dyn Display); 6] = [
+            ("provider", &shown(&result.provider, "(empty)")),
+            ("module", &shown(&result.module, "(empty)")),
+            ("standard", &shown(&result.standard, "(none)")),
+            ("abi version", &result.abi_version),
+            ("trait version", &result.trait_version),
+            ("module version", &result.module_version),
         ];
         for (name, value) in rows {
-            say(output, &format!("{}{value}", left(name, 20)));
+            say(output, &format_args!("{}{value}", left(name, 20)));
         }
     }
 
@@ -98,10 +98,6 @@ pub fn run(library: &str, json: bool, output: &mut dyn Write, error: &mut dyn Wr
     1
 }
 
-fn shown(value: &str, when_empty: &str) -> String {
-    if value.is_empty() {
-        when_empty.to_string()
-    } else {
-        value.to_string()
-    }
+fn shown<'a>(value: &'a str, when_empty: &'a str) -> &'a str {
+    if value.is_empty() { when_empty } else { value }
 }

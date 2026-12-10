@@ -9,8 +9,9 @@ use xmip_core_cli::invocation::Invocation;
 use xmip_core_cli::invocation::audit_arguments::AuditAsk;
 use xmip_core_cli::system::user;
 
+// The line parsed, or the words its refusal says.
 fn parsed(words: &[&str]) -> Result<Invocation, String> {
-    Invocation::parse(&words.iter().map(ToString::to_string).collect::<Vec<_>>())
+    Invocation::parse(words).map_err(|refused| refused.to_string())
 }
 
 #[test]
@@ -132,10 +133,10 @@ fn who_names_the_pauser_and_only_for_pause() {
 
     assert_eq!(parsed_pause.who.as_deref(), Some("alice"));
     assert_eq!(
-        acted::who(parsed_pause.who.as_deref(), &user::name()),
+        acted::who(parsed_pause.who.as_deref(), user::name()),
         "alice"
     );
-    assert_eq!(acted::who(None, &user::name()), user::name());
+    assert_eq!(acted::who(None, user::name()), user::name());
 
     let not = parsed(&["resume", &scope, "--who", "alice"]).expect_err("refused");
     assert!(not.contains("--who"), "{not}");

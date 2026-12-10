@@ -5,19 +5,20 @@
 //! until Ctrl+C, which is the normal end of a follow (ADR-0014 clause 10).
 
 use std::io::Write;
-use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 
 use operate::surface::OperatorSurface;
 use operate::surface::scope_selection::ScopeSelection;
+use xcore::wake::Revision;
 
 /// Follow `chosen` on `surface`, each answer `document`'s, until `stop`
-/// is set: exit 0.
+/// is raised: exit 0.
 pub fn run(
     surface: &dyn OperatorSurface,
     chosen: &ScopeSelection,
     document: &dyn Fn(&dyn OperatorSurface, &ScopeSelection) -> String,
     output: &mut dyn Write,
-    stop: &AtomicBool,
+    stop: &Arc<Revision>,
 ) -> i32 {
     let mut last: Option<String> = None;
 
@@ -26,13 +27,21 @@ pub fn run(
         // answers for none rather than ending the follow.
         let now =
             ScopeSelection::of(surface, &chosen.argument).unwrap_or_else(|_| ScopeSelection {
+                argument: chosen.argument.clone(),
+                patterned: chosen.patterned,
                 scopes: Vec::new(),
-                ..chosen.clone()
             });
         let answer = document(surface, &now);
 
         if last.as_ref() != Some(&answer) {
             crate::say(output, &answer);
+            // A follower reads each record as it is said, so each is
+            // flushed: one record is the batch here.
+            #[expect(
+                clippy::let_underscore_must_use,
+                reason = "a reader that went away, as a closed pipe does, takes nothing more; \
+                          the follow ends at Ctrl+C, not at the console"
+            )]
             let _ = output.flush();
             last = Some(answer);
         }

@@ -3,6 +3,8 @@
 //! version `--from` says it holds to `--to`, the newest where none is
 //! given, written into the folder `--out` names or said.
 
+use crate::invocation::Refused;
+
 /// What a line asks of `database`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DatabaseAsk {
@@ -23,11 +25,11 @@ pub fn ask(
     from: Option<&str>,
     to: Option<&str>,
     out: Option<&str>,
-) -> Result<DatabaseAsk, String> {
+) -> Result<DatabaseAsk, Refused> {
     let Some(from) = from else {
-        return Err(
-            "'database' needs --from <version>, the schema version the databases hold.".to_string(),
-        );
+        return Err(Refused::from(
+            "'database' needs --from <version>, the schema version the databases hold.",
+        ));
     };
     let held = version(from, "--from")?;
     let to = to.map(|to| version(to, "--to")).transpose()?;
@@ -40,12 +42,14 @@ pub fn ask(
     })
 }
 
-fn version(value: &str, option: &str) -> Result<u32, String> {
+fn version(value: &str, option: &str) -> Result<u32, Refused> {
     (!value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
         .then(|| value.parse::<u32>().ok())
         .flatten()
         .filter(|&number| number > 0)
         .ok_or_else(|| {
-            format!("{option} needs a schema version, a whole number from 1, not '{value}'.")
+            Refused::from(format!(
+                "{option} needs a schema version, a whole number from 1, not '{value}'."
+            ))
         })
 }

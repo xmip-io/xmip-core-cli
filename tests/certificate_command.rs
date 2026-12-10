@@ -15,16 +15,22 @@ use xmip_core_cli::invocation::Invocation;
 
 const PERSON: &str = "alice@example.org";
 
-fn line(words: &[&str]) -> Vec<String> {
-    words.iter().map(ToString::to_string).collect()
-}
-
+#[expect(
+    clippy::expect_used,
+    reason = "a line the test wrote that does not parse fails the test"
+)]
 fn parse(words: &[&str]) -> Invocation {
-    Invocation::parse(&line(words)).expect("a line that can be obeyed")
+    Invocation::parse(words).expect("the line should be obeyed")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a line the test wrote to be refused that parses fails the test"
+)]
 fn refused(words: &[&str]) -> String {
-    Invocation::parse(&line(words)).expect_err("a line that cannot be obeyed")
+    Invocation::parse(words)
+        .expect_err("the line should be refused")
+        .to_string()
 }
 
 // The line answered: its exit, what it said and what it complained of.
@@ -33,8 +39,8 @@ fn answered(words: &[&str]) -> (i32, String, String) {
     let exit = certificate::run(&parse(words), &mut output, &mut error);
     (
         exit,
-        String::from_utf8(output).expect("UTF-8"),
-        String::from_utf8(error).expect("UTF-8"),
+        String::from_utf8_lossy_owned(output),
+        String::from_utf8_lossy_owned(error),
     )
 }
 
@@ -59,11 +65,15 @@ impl Place {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a certificate the command wrote that does not read fails the test"
+)]
 fn subject(pem: &str) -> String {
     Certificate::first(pem)
-        .expect("a certificate")
+        .expect("the file should hold a certificate")
         .common_name()
-        .expect("a subject")
+        .expect("the certificate should name a subject")
         .unwrap_or_default()
 }
 
@@ -75,7 +85,7 @@ fn the_line_names_one_act_and_its_options_apply_to_no_other_command() {
 
     let made = parse(&["certificate", "--operator", PERSON, "--out", "phone"]);
     assert_eq!(made.command, Command::Certificate);
-    let asked = made.certificate.clone().expect("asked");
+    let asked = made.certificate.expect("asked");
     assert_eq!(
         (asked.operator.as_deref(), asked.out.as_deref()),
         (Some(PERSON), Some("phone"))
@@ -304,17 +314,21 @@ fn a_node_certificate_carried_across_an_air_gap_is_requested_signed_imported_and
 // An authority kept as the capability keeps one, and a node's slice
 // declaring it in `[provision.operator]`, signed by it in a configuration
 // folder of its own (ADR-0031, amendment 2026-11-19): the slice.
+#[expect(
+    clippy::expect_used,
+    reason = "a test's own authority or slice that cannot be made fails the test"
+)]
 fn authority(place: &Place) -> String {
     let folder = place.0.join("config");
-    std::fs::create_dir_all(&folder).expect("a configuration folder");
+    std::fs::create_dir_all(&folder).expect("the configuration folder should be made");
     let kept = folder.join("authority");
     provision::Issuer::kept_or_made(&kept, "test authority", provision::now(), 86_400)
-        .expect("an authority");
+        .expect("the authority should be made");
     let cluster = "[service]\nname = \"n\"\n\n\
                    [nodes.d.provision.operator]\nauthority = \"authority\"\n";
-    let (signed, _) =
-        runtime::signed::sliced_signed(cluster, "d", Some("c"), Some(&kept)).expect("signed");
+    let (signed, _) = runtime::signed::sliced_signed(cluster, "d", Some("c"), Some(&kept))
+        .expect("the slice should be signed");
     let configuration = folder.join("node.xmip");
-    std::fs::write(&configuration, signed).expect("written");
+    std::fs::write(&configuration, signed).expect("the slice should be written");
     configuration.display().to_string()
 }

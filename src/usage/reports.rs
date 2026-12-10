@@ -1,5 +1,5 @@
 /// Every Report, one read, and a Quest probing a configuration.
-pub const USAGE: &str = r"report lists every Report, in one list (ADR-0072, amendment
+pub(crate) const USAGE: &str = r"report lists every Report, in one list (ADR-0072, amendment
 2026-11-10). A Report presents existing data; a Quest probes for data
 to present in a Report. Each entry says which it is: Report, it
 presents data that already exists, and is opened here or at the

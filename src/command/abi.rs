@@ -4,6 +4,7 @@
 //! the answer, the one `Get-XmipAbi` emits too; only the rendering is here.
 //! Nothing is loaded.
 
+use std::fmt::Display;
 use std::io::Write;
 
 use abi::boundaries::Boundaries;
@@ -34,15 +35,15 @@ pub fn run(json: bool, output: &mut dyn Write) -> i32 {
         return 0;
     }
 
-    let rows = [
-        ("module version", abi.module_version.to_string()),
-        ("module entrypoint", abi.module_entrypoint.to_string()),
-        ("module file name", abi.module_library_file_name.clone()),
-        ("operate version", abi.operate_version.to_string()),
-        ("operate entrypoint", abi.operate_entrypoint.to_string()),
+    let rows: [(&str, &dyn Display); 5] = [
+        ("module version", &abi.module_version),
+        ("module entrypoint", &abi.module_entrypoint),
+        ("module file name", &abi.module_library_file_name),
+        ("operate version", &abi.operate_version),
+        ("operate entrypoint", &abi.operate_entrypoint),
     ];
     for (name, value) in rows {
-        say(output, &format!("{}{value}", left(name, 20)));
+        say(output, &format_args!("{}{value}", left(name, 20)));
     }
 
     0
