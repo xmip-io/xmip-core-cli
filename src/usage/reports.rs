@@ -11,7 +11,8 @@ read or probed, is opened with:
 
   --configuration <path>    the node configuration it reads or its
                             Quest probes, or a cluster's cluster.xmip
-                            with --node
+                            with --node; Security, Resilience and
+                            Dependency read a cluster.xmip whole
   --node <node>             the node a cluster.xmip is sliced for
   --parameter <choice>      what it is opened for, as its entry names:
                             the regulation: GDPR, PDL, CLOUD Act,
@@ -31,8 +32,9 @@ read or probed, is opened with:
                             Firewall & Proxy Report takes none
   --row <name>              one row of its second level in full: a
                             requirement, a Party, a certificate, a
-                            crossing; what is behind it and the
-                            actions that close it
+                            crossing, a node, a part, an Application;
+                            what is behind it and the actions that
+                            close it
   --publication <path>      a publication, a node's own or its
                             cluster's gathered one: the Firewall &
                             Proxy Report counts each crossing's
@@ -60,6 +62,7 @@ certificate flagged as another's.
   xmip report Regulation --configuration cluster.xmip --node <node> --parameter GDPR
   xmip report Regulation --configuration node.xmip --parameter 'CLOUD Act' --row <name>
   xmip report 'Firewall & Proxy' --configuration cluster.xmip --node <node> --publication <path>
+  xmip report Resilience --configuration cluster.xmip --node <node> --row 'Xmip Storage'
 
 Opening reads and changes nothing, so an Observer may run it. A probe
 is audited as quest.probe, a read as report.read, where this
