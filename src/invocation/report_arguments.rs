@@ -15,7 +15,8 @@ pub struct ReportAsk {
     pub row: Option<String>,
     pub node: Option<String>,
     /// The path of a publication, a node's own or its cluster's gathered
-    /// one: what the Firewall Report counts each crossing's attempts from.
+    /// one: what the Firewall & Proxy Report counts each crossing's attempts
+    /// from.
     pub publication: Option<String>,
 }
 

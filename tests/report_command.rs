@@ -1,6 +1,6 @@
 //! `xmip report` (ADR-0072, amendment 2026-11-10): every Report listed,
 //! one shown and one probed through the runtime, and a Quest taking no
-//! parameter, as the Firewall Report, in `crossing`; the line it reads is
+//! parameter, as the Firewall & Proxy Report, in `crossing`; the line it reads is
 //! `report_line.rs`'s. Which Reports there are and what a probe finds are
 //! `xmip-core-report`'s and tested there; an entry is found here by what
 //! it holds, never by its name.

@@ -236,7 +236,7 @@ fn records() -> Vec<Tool> {
                  configuration, a node's configuration or a cluster.xmip with node, a Report \
                  opened here is opened: it reads the configuration, or its Quest probes it, \
                  and changes nothing. With publication, the path of a publication, the \
-                 Firewall Report counts each crossing's attempts from it.",
+                 Firewall & Proxy Report counts each crossing's attempts from it.",
             ),
             (Some("name"), false),
             with(&report_arguments::OPTIONS, &["--node"]),

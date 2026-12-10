@@ -28,36 +28,38 @@ read or probed, is opened with:
                             Sweden's, Säkerhetsskyddslagen, KSF and
                             Bokföringslagen; or one a module adds;
                             quote a name that holds a space; the
-                            Firewall and Proxy Reports take none
+                            Firewall & Proxy Report takes none
   --row <name>              one row of its second level in full: a
                             requirement, a Party, a certificate, a
                             crossing; what is behind it and the
                             actions that close it
   --publication <path>      a publication, a node's own or its
-                            cluster's gathered one: the Firewall
-                            Report counts each crossing's attempts
-                            from it; every other Report ignores it
+                            cluster's gathered one: the Firewall &
+                            Proxy Report counts each crossing's
+                            attempts from it; every other Report
+                            ignores it
 
-The Firewall Report shows, for every node of the cluster's file, each
-crossing it makes, inbound and outbound: every TCP port and every path
-a file-based Location touches, the other side, whether the firewall
-the cluster's file names beside it opens it, closes it or does not
-declare it, and, from the publication given, how often Xmip attempted
-it, how often it was refused and when last. Without a publication
-nothing is counted. The Proxy Report shows the same crossings, each
-reached or accepted within the proxy settings: the infrastructure's,
-which a file the cluster's file names beside it stands in for, and
-each node's own [proxy]. A crossing is reached through a proxy,
-blocked by it, bypassing it, not through its proxy or reached
-directly; accepted through a trusted proxy, from an untrusted one or
-directly; and each one through a proxy is probed through it, an
-inspecting proxy's certificate flagged as another's.
+The Firewall & Proxy Report shows what is blocked and why: for every
+node of the cluster's file, each crossing it makes or accepts, inbound
+and outbound, every TCP port and every path a file-based Location
+touches, and the other side; whether it is open or blocked, by the
+firewall, the proxy or both; and its cause, the firewall's word beside
+the proxy's. The firewall the cluster's file names beside it opens a
+crossing, closes it or does not declare it; the proxy settings, the
+infrastructure's, which a file the cluster's file names beside it
+stands in for, and each node's own [proxy], reach a crossing through a
+proxy, block it, let it bypass, leave it not through its proxy or reach
+it directly, and accept one through a trusted proxy, from an untrusted
+one or directly. From the publication given, it says how often Xmip
+attempted each crossing, how often it was refused and when last;
+without one nothing is counted. A crossing opened in full with --row
+that goes through a proxy is probed through it, an inspecting proxy's
+certificate flagged as another's.
 
   xmip report
   xmip report Regulation --configuration cluster.xmip --node <node> --parameter GDPR
   xmip report Regulation --configuration node.xmip --parameter 'CLOUD Act' --row <name>
-  xmip report Firewall --configuration cluster.xmip --node <node> --publication <path>
-  xmip report Proxy --configuration cluster.xmip --node <node>
+  xmip report 'Firewall & Proxy' --configuration cluster.xmip --node <node> --publication <path>
 
 Opening reads and changes nothing, so an Observer may run it. A probe
 is audited as quest.probe, a read as report.read, where this

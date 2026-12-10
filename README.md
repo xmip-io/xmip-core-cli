@@ -726,19 +726,20 @@ prints whether it was read or probed, the tally, each state in the
 runtime's words with its count, and a row per item under the runtime's
 words for a row and its detail, or with `--row` one row in full, what is
 behind it and the actions that close it; what a Report does not answer is
-left out. The Firewall Report shows every node of the cluster's file, a row
-per crossing, open, closed or not declared by the firewall named beside it,
-and counts how often Xmip attempted each, how often it was refused and when
-last from the publication `--publication` names — a node's own or its
-cluster's gathered one, read and handed to the runtime as its text, a file
-that cannot be read FAILED, exit 1; without one nothing is counted, and
-every other Report ignores it. The Proxy Report, `xmip report Proxy
---configuration cluster.xmip --node <node>`, shows the same crossings, each
-reached or accepted within the proxy settings — the file the cluster's file
-names in `[environment] proxy`, standing in for the infrastructure's, and
-each node's own `[proxy]` — and each one through a proxy probed through it,
-an inspecting proxy's certificate flagged (ADR-0079). Neither takes a
-`--parameter`. Where the audit cannot be read, every Report is listed all
+left out. The Firewall & Proxy Report, `xmip report 'Firewall & Proxy'
+--configuration cluster.xmip --node <node>`, shows what is blocked and why:
+every node of the cluster's file, a row per crossing it makes or accepts,
+open or blocked, by the firewall named beside it, by the proxy settings —
+the file the cluster's file names in `[environment] proxy`, standing in for
+the infrastructure's, and each node's own `[proxy]` — or by both, its cause
+the firewall's word beside the proxy's (ADR-0072, amendment 2026-12-10;
+ADR-0079). It counts how often Xmip attempted each, how often it was
+refused and when last from the publication `--publication` names — a
+node's own or its cluster's gathered one, read and handed to the runtime as
+its text, a file that cannot be read FAILED, exit 1; without one nothing is
+counted, and every other Report ignores it. A crossing opened in full with
+`--row` that goes through a proxy is probed through it, an inspecting
+proxy's certificate flagged. It takes no `--parameter`. Where the audit cannot be read, every Report is listed all
 the same, each Quest's entry says its last probe could not be read, and the
 runtime's sentence follows the list. `--node` is `certificate`'s option
 too, read here as the node a cluster's file is sliced for;
