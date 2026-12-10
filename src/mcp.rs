@@ -2,7 +2,7 @@
 //! output (ADR-0071) — JSON-RPC 2.0, one message a line (`net::rpc`), the
 //! fifth way into the operator boundary. Its tools are the command line's
 //! read commands ([`tools`]) and its resources the scope tree, each scope
-//! an Xmip URI ([`resources`]); both answer through `run`, as the command
+//! a Xmip URI ([`resources`]); both answer through `run`, as the command
 //! typed would, and each answer is audited as that command
 //! (`command_audit`). Read only: no act is reachable, so the caller acts as
 //! no more than an Observer (ADR-0009, amendment 2026-09-06), whatever the

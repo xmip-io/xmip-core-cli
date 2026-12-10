@@ -150,7 +150,7 @@ fn runtime_is_no_option_of_a_command_that_links_the_runtime() {
 
     assert_eq!(
         problem,
-        "'--runtime' is not an xmip option. Try 'xmip help'."
+        "'--runtime' is not a xmip option. Try 'xmip help'."
     );
 }
 

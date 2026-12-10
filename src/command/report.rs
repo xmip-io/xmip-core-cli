@@ -1,13 +1,15 @@
 //! `xmip report [name]`: every Report in one list, Xmip's own and each one a
 //! module adds, each saying whether it is quick — it presents data that
 //! already exists — or presents what a Quest probes first; one shown with
-//! the command that presents it or how it is probed; and one opened, its
-//! Quest probing a node's configuration (ADR-0072, amendment 2026-11-10).
-//! The list, each entry's kind, what a probe finds and every refusal are
+//! the command that presents it or how it is opened; and one opened, read
+//! or its Quest probing a node's configuration (ADR-0072, amendments
+//! 2026-11-10 and 2026-12-09). The list, each entry's kind, what an opening
+//! finds, every word a row and its detail are called and every refusal are
 //! the runtime's (`runtime::report`), the Regulation Report offering each
-//! regulation module's (`operate::reports`), each probe audited by it as
-//! `quest.probe` under program `xmip`, where this executable's records go,
-//! and read back from there. `--json` is the runtime's document whole.
+//! regulation module's (`operate::reports`), each opening audited by it — a
+//! probe as `quest.probe`, a read as `report.read` — under program `xmip`,
+//! where this executable's records go, and each probe read back from there.
+//! `--json` is the runtime's document whole.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -90,7 +92,7 @@ pub fn answer(
                 arguments[name] = json!(value);
             }
         }
-        ask("open", &arguments).map(|text| (text, Opened::Probed))
+        ask("open", &arguments).map(|text| (text, Opened::Open))
     } else {
         let mut arguments = json!({ "directory": directory });
         if !asked.name.is_empty() {
@@ -128,7 +130,7 @@ pub fn answer(
     match opened {
         Opened::Listed => listed(&answer, output),
         Opened::Shown => shown(&answer, output),
-        Opened::Probed => probed(&answer, output),
+        Opened::Open => open(&answer, output),
     }
     0
 }
@@ -138,17 +140,17 @@ pub fn answer(
 enum Opened {
     Listed,
     Shown,
-    Probed,
+    Open,
 }
 
-// The runtime's answer to `act`, its records audited under the program the
-// arguments name, where they say; every regulation in a module of its own
-// carried first, as the library every other surface loads carries it.
+// The runtime's answer to `act`, over Xmip's own Reports carried into it
+// first as every surface's library carries them (`operate::reports`), the
+// Regulation Report offering every regulation, each a module of its own,
+// its records audited under the program the arguments name, where they say.
 fn ask(act: &str, arguments: &Value) -> Result<String, String> {
     let audit =
         |program: &str, stated: Option<&Path>| ProgramAudit::new(program, FileSink::stated(stated));
-    operate::reports::regulated();
-
+    operate::reports::carried();
     runtime::report::act(act, &arguments.to_string(), usize::MAX, &audit).map_err(|unanswered| {
         match unanswered {
             runtime::report::Unanswered::Refused(said)
@@ -247,7 +249,7 @@ fn shown(answer: &Value, output: &mut dyn Write) {
         say(
             output,
             &format!(
-                "  Probe it: xmip report \"{name}\" --configuration <path> [--node <node>]{choice} \
+                "  Open it: xmip report \"{name}\" --configuration <path> [--node <node>]{choice} \
                  [--row <{}>]",
                 text(&entry, "row")
             ),
@@ -256,9 +258,11 @@ fn shown(answer: &Value, output: &mut dyn Write) {
     unread(answer, output);
 }
 
-// A probe: the tally and a row per requirement, or one in full; what the
-// Quest did not answer is left out, never shown as nothing found.
-fn probed(answer: &Value, output: &mut dyn Write) {
+// A Report opened: the tally and a row per thing it presents, or one in
+// full, each word the runtime's — what was done, what a row and its detail
+// are called; what it did not answer is left out, never shown as nothing
+// found.
+fn open(answer: &Value, output: &mut dyn Write) {
     let title = Some(text(answer, "title"))
         .filter(|title| !title.is_empty())
         .unwrap_or(text(answer, "report"));
@@ -267,18 +271,19 @@ fn probed(answer: &Value, output: &mut dyn Write) {
     say(
         output,
         &format!(
-            "{title} — node {}, probed in {took} ms, nothing changed",
-            text(answer, "node")
+            "{title} — node {}, {} in {took} ms, nothing changed",
+            text(answer, "node"),
+            text(answer, "done")
         ),
     );
 
-    if let Some(one) = answer.get("requirement").filter(|one| one.is_object()) {
+    if let Some(one) = answer.get("full").filter(|one| one.is_object()) {
         say(
             output,
             &format!(
                 "{} ({}): {}",
                 text(one, "name"),
-                text(one, "citation"),
+                text(one, "detail"),
                 text(one, "state")
             ),
         );
@@ -310,13 +315,13 @@ fn probed(answer: &Value, output: &mut dyn Write) {
         let mut table = vec![vec![
             "state".to_string(),
             text(answer, "row").to_string(),
-            "citation".to_string(),
+            text(answer, "detail").to_string(),
         ]];
         table.extend(rows.iter().map(|row| {
             vec![
                 text(row, "state").to_string(),
                 text(row, "name").to_string(),
-                text(row, "citation").to_string(),
+                text(row, "detail").to_string(),
             ]
         }));
         text_table::write(output, "  ", &table);

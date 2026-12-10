@@ -28,15 +28,20 @@ fn there() -> String {
 
 fn estate() -> FakeSurface {
     FakeSurface::new(vec![
-        leaf(&format!("{}/receive/orders", here()), Health::Fine, 0, ""),
         leaf(
-            &format!("{}/send/invoices", here()),
+            &format!("{}/ReceiveLocation/orders", here()),
+            Health::Fine,
+            0,
+            "",
+        ),
+        leaf(
+            &format!("{}/SendPort/invoices", here()),
             Health::Done,
             90,
             "certificate expired",
         ),
         leaf(
-            &format!("{}/receive/orders", there()),
+            &format!("{}/ReceiveLocation/orders", there()),
             Health::Working,
             30,
             "",
@@ -63,7 +68,7 @@ fn text_says_why_a_holding_scope_is_holding() {
     assert_eq!(lines[0], "holding        xmip:///");
     assert_eq!(
         lines[1],
-        format!("               done at {}/send/invoices", here())
+        format!("               done at {}/SendPort/invoices", here())
     );
     assert_eq!(lines[2], "               certificate expired");
 }
@@ -80,7 +85,7 @@ fn text_lists_leaves_worst_first_in_aligned_columns() {
         + 1;
     assert_eq!(
         lines[first],
-        format!("done       90  {}/send/invoices", here())
+        format!("done       90  {}/SendPort/invoices", here())
     );
     assert_eq!(lines[first + 1], "               certificate expired");
     assert_eq!(
@@ -89,7 +94,7 @@ fn text_lists_leaves_worst_first_in_aligned_columns() {
     );
     assert_eq!(
         lines[first + 3],
-        format!("working    30  {}/receive/orders", there())
+        format!("working    30  {}/ReceiveLocation/orders", there())
     );
 }
 
@@ -138,10 +143,13 @@ fn health_says_what_the_run_was_started_with_where_a_surface_says_one() {
 
 #[test]
 fn a_fine_scope_says_nothing_more() {
-    let (_, output, _) = run(&estate(), &format!("{}/receive", here()), false);
+    let (_, output, _) = run(&estate(), &format!("{}/ReceiveLocation", here()), false);
 
     let lines: Vec<&str> = output.split('\n').collect();
-    assert_eq!(lines[0], format!("fine           {}/receive", here()));
+    assert_eq!(
+        lines[0],
+        format!("fine           {}/ReceiveLocation", here())
+    );
     assert!(
         lines[1].starts_with("               source "),
         "{}",
@@ -179,7 +187,12 @@ fn follow_emits_a_line_only_when_health_changes() {
     // fifth stops the follow.
     let stop = Arc::new(AtomicBool::new(false));
     let stopping = Arc::clone(&stop);
-    let calm = leaf(&format!("{}/receive/orders", here()), Health::Fine, 0, "");
+    let calm = leaf(
+        &format!("{}/ReceiveLocation/orders", here()),
+        Health::Fine,
+        0,
+        "",
+    );
     let mut surface = estate();
     surface.on_read = Some(Box::new(move |reads, records| {
         if reads == 4 {

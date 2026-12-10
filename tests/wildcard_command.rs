@@ -32,22 +32,32 @@ fn pattern() -> String {
 fn cluster() -> FakeSurface {
     let test = test_cluster();
     FakeSurface::new(vec![
-        leaf(&format!("{}/receive/tcp", first()), Health::Fine, 0, ""),
         leaf(
-            &format!("{}/receive/file", first()),
+            &format!("{}/ReceiveLocation/tcp", first()),
+            Health::Fine,
+            0,
+            "",
+        ),
+        leaf(
+            &format!("{}/ReceiveLocation/file", first()),
             Health::Stressed,
             55,
             "slow",
         ),
-        leaf(&format!("{}/receive/tcp", second()), Health::Fine, 0, ""),
         leaf(
-            &format!("{}/process/json", test.node_scope(1)),
+            &format!("{}/ReceiveLocation/tcp", second()),
+            Health::Fine,
+            0,
+            "",
+        ),
+        leaf(
+            &format!("{}/Subscription/json", test.node_scope(1)),
             Health::Done,
             90,
             "refused",
         ),
         leaf(
-            &format!("{}/send/tcp", test.node_scope(2)),
+            &format!("{}/SendPort/tcp", test.node_scope(2)),
             Health::Fine,
             0,
             "",
@@ -201,8 +211,14 @@ fn list_over_a_pattern_is_one_list_of_rows_that_name_their_own_scopes() {
 
     let said = text(output);
     assert_eq!(exit, 0);
-    assert!(said.contains(&format!("{}/receive", first())), "{said}");
-    assert!(said.contains(&format!("{}/receive", second())), "{said}");
+    assert!(
+        said.contains(&format!("{}/ReceiveLocation", first())),
+        "{said}"
+    );
+    assert!(
+        said.contains(&format!("{}/ReceiveLocation", second())),
+        "{said}"
+    );
 }
 
 #[test]

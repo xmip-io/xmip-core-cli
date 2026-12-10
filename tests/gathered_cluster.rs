@@ -63,7 +63,7 @@ fn serve(gathers: bool) -> Served {
     own.post(publication(
         "own",
         &[record(
-            &format!("{}/receive/orders", cluster.node_scope(0)),
+            &format!("{}/ReceiveLocation/orders", cluster.node_scope(0)),
             "fine",
         )],
     ));

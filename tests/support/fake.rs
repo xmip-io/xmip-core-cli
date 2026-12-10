@@ -7,12 +7,14 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use observe::{Act, Count, Counted, Health, HealthRecord, Noun, Subscription};
+use action::ActionId;
+use observe::{Count, Counted, DeadMessage, EventSubscription, Health, HealthRecord};
+use observe::{Subscription, WorkProcessInstances};
 use operate::surface::acted::{ActOutcome, Acted, ScopeAction, ScopeOperation};
 use operate::surface::failed_message_list::FailedMessageList;
 use operate::surface::run_header::RunHeader;
 use operate::surface::scope_tree;
-use operate::surface::{OperatorSurface, SurfaceChange};
+use operate::surface::{Asked, OperatorSurface, SurfaceChange};
 use xmip_core_cli::invocation::Invocation;
 use xmip_core_cli::run::{self, Writers};
 use xmip_core_cli::surface_open::Surface;
@@ -36,7 +38,16 @@ pub struct FakeSurface {
     pub started: RunHeader,
     pub failed: FailedMessageList,
     pub listed: Vec<Subscription>,
+    pub dead: Vec<DeadMessage>,
+    pub events: Vec<EventSubscription>,
+    pub instances: Vec<WorkProcessInstances>,
+    /// What each act of the fake comes to, for every object it is asked on.
     pub acted: (ActOutcome, String),
+    /// Each act the fake was asked, in order: the action, its objects, who.
+    pub asked: Mutex<Vec<(ActionId, Vec<Asked>, String)>>,
+    /// Why the fake declines every act, as a snapshot says; `None`, as a
+    /// node's door, by default.
+    pub declines: Option<String>,
     /// Told each read, its count, before the records are read: a test
     /// changes them, or stops a follow, there.
     pub on_read: Option<OnRead>,
@@ -52,7 +63,12 @@ impl FakeSurface {
             started: RunHeader::default(),
             failed: FailedMessageList::unlisted(),
             listed: Vec::new(),
+            dead: Vec::new(),
+            events: Vec::new(),
+            instances: Vec::new(),
             acted: (ActOutcome::Refused, "a fake takes no act".to_string()),
+            asked: Mutex::new(Vec::new()),
+            declines: None,
             on_read: None,
         }
     }
@@ -101,19 +117,20 @@ impl OperatorSurface for FakeSurface {
         "a fake cannot be resumed".to_string()
     }
 
-    // A fake applies nothing it is asked to pause or resume.
+    // A fake answers a pause or a resume as its `acted` says, as a node
+    // answers it at its door; by default it takes nothing.
     fn control(&self, scope: &str, action: ScopeAction, who: &str) -> ScopeOperation {
-        let result = match action {
-            ScopeAction::Pause => self.pause_scope(scope, who),
-            ScopeAction::Resume => self.resume_scope(scope),
+        let acted = match self.acted.0 {
+            ActOutcome::Refused => Acted::declined(match action {
+                ScopeAction::Pause => self.pause_scope(scope, who),
+                ScopeAction::Resume => self.resume_scope(scope),
+            }),
+            outcome => Acted {
+                outcome,
+                said: self.acted.1.clone(),
+            },
         };
-
-        ScopeOperation {
-            scope: scope.to_string(),
-            action,
-            applied: false,
-            result,
-        }
+        ScopeOperation::of(scope, action, &acted)
     }
 
     fn run(&self) -> RunHeader {
@@ -136,18 +153,37 @@ impl OperatorSurface for FakeSurface {
         self.listed.clone()
     }
 
+    fn event_subscriptions(&self) -> (Vec<EventSubscription>, Vec<observe::Unheard>) {
+        (self.events.clone(), Vec::new())
+    }
+
+    fn dead_messages(&self) -> Vec<DeadMessage> {
+        self.dead.clone()
+    }
+
+    fn work_process_instances(&self) -> Vec<WorkProcessInstances> {
+        self.instances.clone()
+    }
+
     fn failed_messages(&self, _scope: &str, _from: u64, _most: u32) -> FailedMessageList {
         self.failed.clone()
     }
 
-    fn act(&self, _node: &str, noun: Noun, _target: &str, _act: Act, _who: &str) -> Acted {
-        match noun {
-            Noun::Subscription => Acted {
-                outcome: self.acted.0,
-                said: self.acted.1.clone(),
-            },
-            _ => operate::surface::declined(SOURCE, noun),
-        }
+    // Recorded, and what `acted` says for every object.
+    fn act(&self, action: ActionId, objects: &[Asked], who: &str) -> Vec<Acted> {
+        self.asked
+            .lock()
+            .expect("asked")
+            .push((action, objects.to_vec(), who.to_string()));
+        let acted = Acted {
+            outcome: self.acted.0,
+            said: self.acted.1.clone(),
+        };
+        vec![acted; objects.len()]
+    }
+
+    fn declines(&self) -> Option<String> {
+        self.declines.clone()
     }
 }
 
