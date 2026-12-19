@@ -29,7 +29,7 @@ read or probed, is opened with:
                             Sweden's, Säkerhetsskyddslagen, KSF and
                             Bokföringslagen; or one a module adds;
                             quote a name that holds a space; the
-                            Firewall & Proxy Report takes none
+                            Permission, Firewall & Proxy Report takes none
   --row <name>              one row of its second level in full: a
                             requirement, a Party, a certificate, a
                             crossing, a node, a part, an Application;
@@ -41,7 +41,7 @@ read or probed, is opened with:
                             attempts from it; every other Report
                             ignores it
 
-The Firewall & Proxy Report shows what is blocked and why: for every
+The Permission, Firewall & Proxy Report shows what is blocked and why: for every
 node of the cluster's file, each crossing it makes or accepts, inbound
 and outbound, every TCP port and every path a file-based Location
 touches, and the other side; whether it is open or blocked, by the
@@ -61,7 +61,7 @@ certificate flagged as another's.
   xmip report
   xmip report Regulation --configuration cluster.xmip --node <node> --parameter GDPR
   xmip report Regulation --configuration node.xmip --parameter 'CLOUD Act' --row <name>
-  xmip report 'Firewall & Proxy' --configuration cluster.xmip --node <node> --publication <path>
+  xmip report 'Permission, Firewall & Proxy' --configuration node.xmip --publication <path>
   xmip report Resilience --configuration cluster.xmip --node <node> --row 'Xmip Storage'
 
 Opening reads and changes nothing, so an Observer may run it. A probe

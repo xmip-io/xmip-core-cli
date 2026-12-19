@@ -726,7 +726,7 @@ prints whether it was read or probed, the tally, each state in the
 runtime's words with its count, and a row per item under the runtime's
 words for a row and its detail, or with `--row` one row in full, what is
 behind it and the actions that close it; what a Report does not answer is
-left out. The Firewall & Proxy Report, `xmip report 'Firewall & Proxy'
+left out. The Permission, Firewall & Proxy Report, `xmip report 'Permission, Firewall & Proxy'
 --configuration cluster.xmip --node <node>`, shows what is blocked and why:
 every node of the cluster's file, a row per crossing it makes or accepts,
 open or blocked, by the firewall named beside it, by the proxy settings —

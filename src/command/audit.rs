@@ -17,9 +17,9 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-use operate::audit_read::{self, AuditRead, Unread};
 use operate::surface::english;
 use xaudit::audit_entry::AuditEntry;
+use xaudit::audit_read::{self, AuditRead, Unread};
 
 use crate::invocation::Invocation;
 use crate::invocation::audit_arguments::AuditAsk;

@@ -10,7 +10,7 @@
 //! probe as `quest.probe`, a read as `report.read` — under program `xmip`,
 //! where this executable's records go, and each probe read back from there.
 //! An opening is given the publication `--publication` names, as its text,
-//! which the Firewall & Proxy Report counts each crossing's attempts from.
+//! which the Permission, Firewall & Proxy Report counts each crossing's attempts from.
 //! `--json` is the runtime's document whole; an opening's text is
 //! `opening`'s.
 

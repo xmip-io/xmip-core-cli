@@ -1,4 +1,4 @@
-//! A Quest that takes no parameter, as the Firewall & Proxy Report does
+//! A Quest that takes no parameter, as the Permission, Firewall & Proxy Report does
 //! (ADR-0072, amendments 2026-12-08, 2026-12-09 and 2026-12-10): its rows shown as every Report's,
 //! one opened in full by its name, and given a publication by its path, what
 //! it counts each crossing's attempts from.

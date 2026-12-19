@@ -238,8 +238,8 @@ static TOOLS: [Tool; 14] = [
              (it presents what a Quest probes first); name shows one. With configuration, a \
              node's configuration or a cluster.xmip with node, a Report opened here is opened: \
              it reads the configuration, or its Quest probes it, and changes nothing. With \
-             publication, the path of a publication, the Firewall & Proxy Report counts each \
-             crossing's attempts from it.",
+             publication, the path of a publication, the Permission, Firewall & Proxy Report \
+             counts each crossing's attempts from it.",
         ),
         Some("name"),
         [&report_arguments::OPTIONS, &["--node"]],
