@@ -304,7 +304,7 @@ fn schema(json: &mut Json, tool: &Tool) {
 }
 
 /// The line the tool `name` called with `arguments` types, `after`
-/// following it: the session's surface and `--json`. Each word is borrowed
+/// following it: the session's surface. Each word is borrowed
 /// from the call, a number alone written out.
 ///
 /// # Errors

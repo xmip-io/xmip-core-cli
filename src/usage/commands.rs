@@ -62,7 +62,7 @@ pub(crate) const USAGE: &str = r#"xmip — the Xmip command line
                             scopes as its resources
   xmip help                 this text
 
-  --json                    one JSON document instead of text
+  --toml                    one TOML document instead of text
   --follow                  with health or measure: JSON Lines as they change
   --remote <host:port>      a node on another machine, at its operate address
   --local <endpoint>        a node on this machine, at its local endpoint;

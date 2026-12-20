@@ -6,7 +6,7 @@
 //! the query's words, and what each means is the capability's.
 //!
 //! Text is a header, the groups one step down the drill, then a table, or
-//! with `--record` that record's every field; `--json` is the read whole.
+//! with `--record` that record's every field; `--toml` is the read whole.
 //! `--verify` says each writer's chain and each fragment no write finished
 //! after the records (ADR-0070 clause 5). A query the capability does not
 //! take is its REFUSED sentence, exit 2; a chain that breaks, a sealed
@@ -44,7 +44,13 @@ pub fn run(invocation: &Invocation, output: &mut dyn Write, error: &mut dyn Writ
     };
     let directory = surface_open::audit_directory(&surface_open::document());
 
-    read_back(directory.as_deref(), ask, invocation.json, output, error)
+    read_back(
+        directory.as_deref(),
+        ask,
+        invocation.format.structured(),
+        output,
+        error,
+    )
 }
 
 /// Read back what `ask` asks of the audit kept in `directory` — or, where

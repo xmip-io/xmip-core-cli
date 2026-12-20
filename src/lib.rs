@@ -1,6 +1,6 @@
 //! The `xmip` command line over a running Xmip (ADR-0014; ADR-0052 clause
 //! 5), in Rust and needing no .NET (the owner, 2026-10-12: *the CLI has to
-//! be usable without .NET*). Text for a person on stdout, `--json` one
+//! be usable without .NET*). Text for a person on stdout, `--toml` one
 //! document and `--follow` JSON Lines (ADR-0014 clause 10); every complaint
 //! on stderr with a non-zero exit, 2 when the line could not be obeyed and
 //! 1 when the thing asked about is wrong.
@@ -23,6 +23,7 @@ pub mod surface_open;
 pub mod system;
 pub mod text_table;
 pub mod time;
+mod toml_output;
 pub mod usage;
 
 use std::fmt::Display;
@@ -42,7 +43,7 @@ pub fn say(writer: &mut dyn Write, text: &(impl Display + ?Sized)) {
     let _ = writeln!(writer, "{text}");
 }
 
-/// A refusal on `error`: its words, or under `--json` the one document
+/// A refusal on `error`: its words, or under `--toml` the one document
 /// `{"refused": words}`, so a program reads a refusal as it reads an
 /// answer.
 pub fn refuse(error: &mut dyn Write, refused: &(impl Display + ?Sized), json: bool) {

@@ -140,7 +140,7 @@ fn a_preview_without_yes_asks_no_node() {
             assert!(said.contains(&one.target), "{list}: {said}");
         }
 
-        let (exit, said, _) = run(&surface, &line(&[list, "--act", action, "--json"]), "");
+        let (exit, said, _) = run(&surface, &line(&[list, "--act", action, "--toml"]), "");
         assert_eq!(exit, 0, "{list}");
         let read = document(&said);
         assert_eq!(read["acted"], false, "{list}");
@@ -184,7 +184,7 @@ fn yes_as_a_document_says_a_result_for_every_object() {
     let surface = surface();
     let (exit, said, _) = run(
         &surface,
-        &line(&["subscriptions", "--act", "pause", "--yes", "--json"]),
+        &line(&["subscriptions", "--act", "pause", "--yes", "--toml"]),
         "",
     );
     assert_eq!(exit, 1, "edi is paused already");
@@ -225,7 +225,7 @@ fn yes_over_a_surface_that_declines_every_act_is_refused_once_and_sends_nothing(
 
         let (exit, said, error) = run(
             &surface,
-            &line(&[list, "--act", action, "--yes", "--json"]),
+            &line(&[list, "--act", action, "--yes", "--toml"]),
             "",
         );
         assert_eq!((exit, said.as_str()), (1, ""), "{list}");

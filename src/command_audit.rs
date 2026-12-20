@@ -68,7 +68,10 @@ pub fn properties(invocation: &Invocation) -> BTreeMap<String, String> {
         "argument",
         Some(invocation.argument.as_str()).filter(|it| !it.is_empty()),
     );
-    stated("json", invocation.json.then_some("yes"));
+    stated(
+        "toml",
+        (invocation.format == crate::invocation::Format::Toml).then_some("yes"),
+    );
     stated("follow", invocation.follow.then_some("yes"));
     stated("remote", invocation.remote.as_deref());
     stated("snapshot", invocation.snapshot.as_deref());

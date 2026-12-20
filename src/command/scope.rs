@@ -248,7 +248,7 @@ pub fn apply_scope(
     i32::from(refused(&operation))
 }
 
-/// A pattern that named nothing, for a program: `--json` promises
+/// A pattern that named nothing, for a program: `--toml` promises
 /// structure, and the refusal is an answer like any other, on stderr with
 /// the same non-zero exit the words have.
 #[must_use]

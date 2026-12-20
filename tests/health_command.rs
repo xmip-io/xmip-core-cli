@@ -1,5 +1,5 @@
 //! `xmip health` over a fake surface: worst first, Holding says why beside
-//! the word, one document with `--json`, and JSON Lines only when something
+//! the word, one document with `--toml`, and JSON Lines only when something
 //! changed with `--follow`.
 
 #[path = "support/fake.rs"]

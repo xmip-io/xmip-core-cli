@@ -4,7 +4,7 @@
 //! evidence (ADR-0052 clause 2). The cluster is named as every surface names
 //! it, its short name and what its tooltip carries (`cluster_named`;
 //! ADR-0028, amendment 2026-11-28). Text for a person, one document with
-//! `--json`, and with `--follow` one JSON Lines record each time the health
+//! `--toml`, and with `--follow` one JSON Lines record each time the health
 //! changes (ADR-0014 clause 10).
 
 use std::io::Write;
@@ -37,7 +37,13 @@ pub fn over(
     if invocation.follow {
         follow::run(surface, chosen, &answer, to.output, to.stop)
     } else {
-        selected(surface, chosen, invocation.json, to.output, to.error)
+        selected(
+            surface,
+            chosen,
+            invocation.format.structured(),
+            to.output,
+            to.error,
+        )
     }
 }
 

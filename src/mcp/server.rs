@@ -162,7 +162,7 @@ impl<'a> McpServer<'a> {
             }
             Ok(invocation) => Ok(invocation),
         };
-        let invocation = match refused {
+        let mut invocation = match refused {
             Ok(invocation) => invocation,
             Err(refused) => {
                 let said = refused.to_string();
@@ -174,6 +174,7 @@ impl<'a> McpServer<'a> {
         let (mut output, mut error, mut input) = (Vec::new(), Vec::new(), std::io::empty());
         let stop = Arc::new(Revision::new());
         command_audit::begun(self.audit, &invocation);
+        invocation.format = crate::invocation::Format::Transport;
         let exit = run::answer(
             &invocation,
             self.open,
@@ -195,7 +196,7 @@ impl<'a> McpServer<'a> {
 
     /// `words` followed by what every line a tool or a resource answers by
     /// carries: the surface the `mcp` line stated — `--remote`, `--local`,
-    /// `--snapshot` — and `--json`, since a client reads documents.
+    /// `--snapshot`.
     #[must_use]
     pub fn line<'w>(&'w self, words: &[&'w str]) -> Vec<&'w str> {
         let mut line = words.to_vec();
@@ -203,7 +204,7 @@ impl<'a> McpServer<'a> {
         line
     }
 
-    /// The session's surface and `--json`.
+    /// The session's surface.
     #[must_use]
     pub fn session_line(&self) -> Vec<&'a str> {
         let session = self.session;
@@ -217,7 +218,7 @@ impl<'a> McpServer<'a> {
                 line.extend([option, value.as_str()]);
             }
         }
-        line.push("--json");
+
         line
     }
 

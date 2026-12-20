@@ -150,7 +150,7 @@ fn the_list_says_message_cluster_node_and_declines_as_text_and_as_a_document() {
     let location = cluster.node_scope(0);
     let (_, json, _) = run(
         &surface,
-        &line(&["dead-messages", "--location", &location, "--json"]),
+        &line(&["dead-messages", "--location", &location, "--toml"]),
         "",
     );
     let read = document(&json);
@@ -210,7 +210,7 @@ fn the_pattern_drills_and_the_sort_orders() {
 
     let (_, named, _) = run(
         &surface,
-        &line(&["dead-messages", "*/dead-message/m-3", "--json"]),
+        &line(&["dead-messages", "*/dead-message/m-3", "--toml"]),
         "",
     );
     let one = document(&named);
@@ -226,7 +226,7 @@ fn the_pattern_drills_and_the_sort_orders() {
             "declines",
             "--order",
             "descending",
-            "--json",
+            "--toml",
         ]),
         "",
     );

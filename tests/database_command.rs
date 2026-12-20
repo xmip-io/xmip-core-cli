@@ -95,7 +95,7 @@ fn the_runtime_refuses_an_upgrade_that_is_none_and_nothing_is_written() {
         "1",
         "--out",
         &place,
-        "--json",
+        "--toml",
     ]);
     let (mut output, mut error) = (Vec::new(), Vec::new());
 

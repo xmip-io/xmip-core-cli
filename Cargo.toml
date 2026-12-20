@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository = "https://github.com/xmip-io/xmip-core-cli"
-description = "The xmip command line over a running Xmip, in Rust and needing no .NET: text for a person, --json for a program, --follow as JSON Lines, every command audited, and xmip mcp, a Model Context Protocol server on stdin and stdout, over xmip-core-operate's surface and the runtime's crates."
+description = "The xmip command line over a running Xmip, in Rust and needing no .NET: text for a person, --toml for a program, --follow as JSON Lines, every command audited, and xmip mcp, a Model Context Protocol server on stdin and stdout, over xmip-core-operate's surface and the runtime's crates."
 publish.workspace = true
 # Copies cli.toml beside the executable and links into it on Windows what
 # it says it is: its icon and its version resource (ADR-0053, amendment

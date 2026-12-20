@@ -81,7 +81,7 @@ fn text(output: Vec<u8>) -> String {
     String::from_utf8_lossy_owned(output)
 }
 
-/// With `--json` the refusal is a document too, because a program that is
+/// With `--toml` the refusal is a document too, because a program that is
 /// promised structure must not be handed prose.
 #[test]
 fn the_refusal_is_a_document_when_a_program_is_asking() {

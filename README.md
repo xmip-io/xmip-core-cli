@@ -6,7 +6,7 @@ needing no .NET (the owner, 2026-10-12: *the CLI has to be usable without
 way to go*), named as every System Process Xmip owns is named (ADR-0053). A
 surface module (ADR-0011, ADR-0012 clause 11) among the operator surfaces
 ADR-0014 names, and the executable ADR-0052 clause 5 describes: text for a
-person, `--json` for a program (JavaScript Object Notation, JSON), `--follow`
+person, `--toml` for one structured answer, `--follow`
 as JSON Lines.
 
 It is argument parsing and rendering over `operate::surface` in
@@ -82,7 +82,7 @@ xmip mcp                  a Model Context Protocol server on stdin and stdout:
                           resources
 xmip help                 this text
 
---json                    one JSON document instead of text
+--toml                    one TOML document instead of text
 --follow                  with health or measure: JSON Lines as they change
 --remote <host:port>      a node on another machine, at its operate address
 --local <endpoint>        a node on this machine, at its local endpoint;
@@ -160,9 +160,17 @@ technology's declaration as the desktop's library holds it
 (`operate::catalogue::carried`; ADR-0064, amendment 2026-11-26), though
 the command line loads no technology. Text
 goes to stdout for a person, column-aligned, each line ended by a line feed;
-`--json` emits one document; `--follow` subscribes to the shared operator
+`--toml` emits one TOML document. Absent optional fields are omitted.
+Unsigned counters above the signed 64-bit limit are decimal strings to
+preserve their exact values. Use `xmip abi --toml` to see a single reply.
+For reports, `--configuration .` scans the current folder for TOML cluster
+files with the `.xmip` extension. One loads automatically. In an interactive
+text session select by number or enter a path if needed. For scripts, name
+the file explicitly when the folder has several environments.
+
+`--follow` subscribes to the shared operator
 change stream and emits one JSON Lines record each time the snapshot it reads
-changes, until Ctrl+C ends it cleanly (ADR-0014 clause 10). A document
+changes, until Ctrl+C ends it cleanly (ADR-0014 clause 10). A streaming record
 escapes what the command line always escaped — a quote, `<`, `>`, `&`, `'`,
 `+`, `` ` ``, every control character and everything beyond ASCII — so what a
 pipe reads stays what it read. Complaints go to stderr with a
@@ -176,14 +184,14 @@ PowerShell module emits as objects; `validate` renders its
 `Boundaries`, and `probe` says whether a module loaded and
 conforms by the runtime loader's own answer, the one `xmip_module_probe_v1`
 hands the cmdlet. A mood is the word `english::mood` gives it, lower
-case, in text and JSON alike, and a row with no health recorded is `nothing
+case, in text and TOML alike, and a row with no health recorded is `nothing
 recorded`; a figure is `english::figure`'s, and one the runtime has not
 published is a dash, never a zero; `Nothing at`, `Nothing beneath` and
 `Nothing measured at` are `english`'s sentences too. A wildcard scope selects
 through `ScopeSelection`, the one the cmdlets use, and which rows `show`
 gives — the scopes that exist, worst first under a wildcard — is
 `ScopeItem::selected`, the one `Get-XmipScope` calls. Whatever a wildcard
-answered is one JSON document of one shape for every command: `pattern`,
+answered is one TOML document of one shape for every command: `pattern`,
 `source`, `matched`, and `scopes`, an object per scope. Pause and resume are
 the two acts the operator boundary carries (ADR-0027 clause 5); there is no
 start, stop or restart, because the thing that watches must not be able to
@@ -192,7 +200,7 @@ at its door, as it takes a Subscription's: a paused node, stage (named where
 it begins, `<node>/SendPort` for the send stage), Receive Location, Send Port
 or Work Process takes no new work until it is resumed,
 and the command prints `OK.` where the node took it, `ASKED.` where it has
-not yet (both exit 0, `--json` saying `outcome`), and `REFUSED.` on stderr
+not yet (both exit 0, `--toml` saying `outcome`), and `REFUSED.` on stderr
 with the node's reason (exit 1); a snapshot refuses both (ADR-0014,
 amendment 2026-12-09). Who paused is `--who`, else the user the command
 runs as — `acted::who`, the rule `Suspend-XmipScope -Who` and the GUI
@@ -270,7 +278,7 @@ what its mood means — `observe::Health::meaning` through
 and which leaf explains it and why — `worst <scope>: <evidence>`, the next
 scope to type — and `show` always does, so `list`, `list <that scope>`, …
 reaches the cause the way the web's drill and `Get-XmipScope` do (ADR-0052;
-the owner, 2026-09-26: *drill-down does not work*). JSON carries it as
+the owner, 2026-09-26: *drill-down does not work*). TOML carries it as
 `worst`.
 
 **The pressure** on what a node bounds (ADR-0076 clauses 1 and 5) is
@@ -284,7 +292,7 @@ line of its own with its meaning beside it, `observe::Figure`'s
 description through `english::meaning`, the words a screen gives as the
 figure's tooltip. A pressure mood is a row like any other, its evidence
 beneath it, so `list <node>/pressure` drills from a Stressed resource to
-the figures that made it so. JSON carries them as `pressure`, an object of
+the figures that made it so. TOML carries them as `pressure`, an object of
 the published figures by their words.
 
 ## What it audits
@@ -325,7 +333,7 @@ answers any other method with JSON-RPC's *method not found*.
 (`mcp::tools`: `scope` or `pattern`, `location`, `severity`, `verify`, `name`,
 `configuration` and the rest). `report` is one because a Quest reads what it
 probes and changes nothing (ADR-0072, amendment 2026-11-10). A call is the line
-an operator would type, `--json` added, parsed by `Invocation::parse` and
+an operator would type, parsed by `Invocation::parse` and
 answered by `run::answer`, the dispatch the executable runs; its text is the command's
 JSON document, `isError` where the command exits non-zero, with what it said
 on stderr beneath. No act is a tool: `pause`, `resume`, `--act` — even
@@ -369,7 +377,7 @@ Journey is resumed, and `--retry`, like `--pause`, `--resume`, `--remove`,
 `--replay` and `--dismiss`, is no xmip option.
 
 ```text
-xmip subscriptions [pattern] [query] --act pause|resume [--yes] [--who <name>] [--json]
+xmip subscriptions [pattern] [query] --act pause|resume [--yes] [--who <name>] [--toml]
 xmip event-subscriptions [pattern] [query] --act pause|resume|remove [--yes] ...
 xmip dead-messages [pattern] [query] --act replay [--yes] ...
 xmip message [journey] --location <scope> --act resume|dismiss [--yes] ...
@@ -381,7 +389,7 @@ show them. Without `--yes` nothing is taken: the line says the one sentence
 a confirmation asks — `Pause 2 of the 3 Subscriptions selected? 1 does not
 apply.` — then each object, its node, the state it was listed in and
 whether the action applies to it, and why not where it does not, and exits
-0; under `--json` the preview is one document — `type`, `action`, `kind`,
+0; under `--toml` the preview is one document — `type`, `action`, `kind`,
 `asks`, `acted` false, `declines`, and `objects`, each with `node`,
 `target`, `state`, `applies` and `said`. Over a surface that declines every
 act — a snapshot, which is never acted on — the preview ends with
@@ -398,11 +406,11 @@ one that moved since. One line follows for each object: `OK.` where its
 node took it, `ASKED.` where it was written to Xmip Storage and its node
 takes it as soon as it runs (ADR-0014, amendment 2026-11-13), `REFUSED:`
 on stderr where it was not — with the node's words, or `not asked:` and
-why for one the action does not apply to; under `--json` one document, a
+why for one the action does not apply to; under `--toml` one document, a
 result for each — `node`, `target`, `type`, `action`, `applied`,
 `outcome` and `said`. Over a surface that declines every act, `--yes` is
 refused once, up front, in its words — `REFUSED:` and why on stderr, under
-`--json` a document whose `refused` says it — and nothing is sent. The
+`--toml` a document whose `refused` says it — and nothing is sent. The
 line exits 1 where any object was not taken or asked, where none was
 selected, or where the surface declines every act. The node audits each action as its
 type and action: `subscription.pause`, `event.remove`, `message.replay`,
@@ -420,9 +428,9 @@ for the noun, and its actions on what it selects:
 
 ```text
 xmip subscriptions [pattern] --location <scope> --name <subscription>
-  --sort <column> --order ascending|descending --json
+  --sort <column> --order ascending|descending --toml
 xmip subscriptions [pattern] --location <scope> --name <subscription>
-  --act pause|resume --yes --who <name> --json
+  --act pause|resume --yes --who <name> --toml
 ```
 
 The pattern is `*` and `?` over each Subscription's node, or its node and
@@ -473,16 +481,16 @@ cluster (ADR-0065, amendment 2026-10-02), and the links that carry them
 between nodes are the cluster's, not Event subscriptions, and never listed.
 A member a node there does not hear is said read-only under the table, one
 line each — `RX1: not hearing xmip:///CL1/node/TX1 since
-2026-10-02T12:00:00Z: connection refused` — and as `unheard` in `--json`,
+2026-10-02T12:00:00Z: connection refused` — and as `unheard` in `--toml`,
 so no Event is missing silently.
 An Event subscription is not a Subscription: it hands Events to a Party, and picks no
 Message up. One command for the noun, and its actions on what it selects:
 
 ```text
 xmip event-subscriptions [pattern] --location <scope> --id <n>
-  --sort <column> --order ascending|descending --json
+  --sort <column> --order ascending|descending --toml
 xmip event-subscriptions [pattern] --location <scope> --id <n>
-  --act pause|resume|remove --yes --who <name> --json
+  --act pause|resume|remove --yes --who <name> --toml
 ```
 
 The pattern is `*` and `?` over each Event subscription's node and the scope
@@ -513,9 +521,9 @@ for the noun, and its action on what it selects:
 
 ```text
 xmip dead-messages [pattern] --location <scope> --message <id>
-  --sort <column> --order ascending|descending --json
+  --sort <column> --order ascending|descending --toml
 xmip dead-messages [pattern] --location <scope> --message <id>
-  --act replay --yes --who <name> --json
+  --act replay --yes --who <name> --toml
 ```
 
 The pattern is `*` and `?` over each entry's node, or its node and Message as
@@ -526,7 +534,7 @@ receive-location and declines. Which entries a line selects and in what
 order is `operate::surface::dead_message_query`'s, the one the web's Dead
 Message Queue view and `Get-XmipDeadMessage` ask. `--message` alone opens
 the one Message: its gate verdicts, its promoted properties and every
-Subscription's decline, in the order written; `--json` carries them as
+Subscription's decline, in the order written; `--toml` carries them as
 `validation`, `promoted` and `declines`, each a list of `name` and `value`.
 `--act replay`, once a Subscription is added or fixed, routes each Message
 selected again against its node's Subscriptions of now, opens a Journey for
@@ -547,11 +555,11 @@ Orchestration in BizTalk. So it is aware via subscriptions, even when running
 or not*), the one its argument names where it names one:
 
 ```text
-xmip instances [work-process] --location <uri> --instance <id> --json
+xmip instances [work-process] --location <uri> --instance <id> --toml
 xmip instances --kind <work-process|receive-location|send-location>
 xmip instances --sort <name|state|started|duration> --order <ascending|descending>
 xmip instances [work-process] --location <scope> --instance <id>
-  --act resume|dismiss --yes --who <name> --json
+  --act resume|dismiss --yes --who <name> --toml
 ```
 
 One table lists them, newest started first; `--sort` orders it by
@@ -607,7 +615,7 @@ of Messages — when, what
 Message and the Journey — the newest sixty-four, the earlier counted. A node
 publishes the newest twenty of each Work Process it runs; which are listed is
 `operate::surface::instance_query`'s, the one the web's Instances view and
-`Get-XmipInstance` ask. `--json` writes `xmip_operate.h` section 29's shape, in the order listed,
+`Get-XmipInstance` ask. `--toml` writes `xmip_operate.h` section 29's shape, in the order listed,
 each pair as `name` and `value`.
 
 ## A Message that failed
@@ -634,7 +642,7 @@ lists are kept in two places, and a `more:` is only ever given back to the
 surface that said it:
 
 ```text
-xmip message --location <scope> --offset <place> --limit <count> --json
+xmip message --location <scope> --offset <place> --limit <count> --toml
 ```
 
 A list says plainly which of three it is. An answer exits 0, and where none
@@ -643,7 +651,7 @@ that cannot list failed Messages — no node reached, no runtime loaded, no
 publication read yet — says `NOT LISTED:` on stderr, that whether any wait is
 not known and not that none do, and exits 1. A surface that asked and was
 not answered, Xmip Storage not answering the node, says `FAILED:` with the
-runtime's words and exits 1. `--json` carries the same as `listed` and
+runtime's words and exits 1. `--toml` carries the same as `listed` and
 `failure` beside `failed_messages`, with the same exit.
 
 `--act` takes a Journey's action, Resume or Dismiss, on the Journeys of the
@@ -653,7 +661,7 @@ Journey's identifier the argument, on that one alone; previewed until
 
 ```text
 xmip message [journey] --location <scope> --offset <place> --limit <count>
-  --act resume|dismiss --yes --who <name> --json
+  --act resume|dismiss --yes --who <name> --toml
 ```
 
 Resume writes it Active, from its last checkpoint, its tries begun anew,
@@ -675,7 +683,7 @@ value sealed by Xmip, and never in the TOML (ADR-0019 and ADR-0063,
 amendments 2026-10-29).
 
 ```text
-xmip secret --location <node scope> --json
+xmip secret --location <node scope> --toml
 xmip secret <name> --set --kind password|key|certificate --file <path>
   --location <node scope> --who <name>
 ```
@@ -701,9 +709,9 @@ one a module adds, and each says which it is (ADR-0072, amendment
 or *Probing report*, it presents what a Quest probes first.
 
 ```text
-xmip report [name] --json
+xmip report [name] --toml
 xmip report <name> --configuration <path> [--node <node>]
-  [--parameter <choice>] [--row <name>] [--publication <path>] --json
+  [--parameter <choice>] [--row <name>] [--publication <path>] --toml
 ```
 
 The list says both kinds in the runtime's words, then a row per Report: its
@@ -744,7 +752,7 @@ the same, each Quest's entry says its last probe could not be read, and the
 runtime's sentence follows the list. `--node` is `certificate`'s option
 too, read here as the node a cluster's file is sliced for;
 `--configuration`, `--parameter`, `--row` and `--publication` are this
-command's alone. `--json` is the runtime's document whole: the list, one
+command's alone. `--toml` is the runtime's document whole: the list, one
 entry, or the Report opened.
 
 The list, each entry's kind, what an opening finds and every refusal are
@@ -755,7 +763,7 @@ executable's records go: a probe as `quest.probe`, a read as
 `report.read`. Opening reads, so an Observer may run it, and it is an MCP
 tool. A Report that is none, not yet available or presented by another
 command, a parameter or row it does not take, and a runtime that is a remote
-build are REFUSED in words, exit 1, `{"refused": …}` under `--json`; a
+build are REFUSED in words, exit 1, `refused = "…"` under `--toml`; a
 probe naming another option than its own, or nothing to probe, is a line
 that cannot be obeyed, exit 2.
 
@@ -772,7 +780,7 @@ the capability's:
 xmip audit [pattern] --location <scope> --host <name> --program <name>
   --record <id> --severity <word> --action <word> --from <time> --to <time>
   --sort <column> --order ascending|descending --offset <n> --limit <n>
-  --verify --json
+  --verify --toml
 ```
 
 The pattern is `*` and `?` over the location each record's process declared
@@ -787,7 +795,7 @@ Text is a header — `N of M records in <file>` — then the groups one step dow
 the drill (clusters and hosts at the top, a location's nodes and its own
 programs, a node's programs), then a table: time, node, program, action,
 phase, severity, summary. `--record <id>` prints that record's every field,
-its scope and its properties. `--json` is the read whole: `file`, `read`,
+its scope and its properties. `--toml` is the read whole: `file`, `read`,
 `matched`, `offset`, `limit`, `groups`, `records`, and the `actions`,
 `columns` and `severities` there are to choose from.
 
@@ -795,11 +803,11 @@ its scope and its properties. `--json` is the read whole: `file`, `read`,
 a node's location, or a program's name — whole, and prints one sentence for
 each after the records: OK and how many records, or FAILED and the first
 place it breaks, a record deleted, changed or out of order (ADR-0070 clause
-5); `chains` in JSON, each with `writer`, `records`, `whole` and `said`.
+5); `chains` in TOML, each with `writer`, `records`, `whole` and `said`.
 After them comes one sentence for each part of the file that is not a whole
 record: FAILED for a record whose write was interrupted, which the next
 append kept as written and sealed, in no chain; UNFINISHED for the file's
-end, a write still going on or not yet sealed; `fragments` in JSON, each
+end, a write still going on or not yet sealed; `fragments` in TOML, each
 with `offset`, `length`, `sealed` and `said`. A chain that breaks exits 1,
 and so does a sealed fragment; an unfinished end does not. It reads no payload, so an Observer may run it
 (ADR-0009, amendment 2026-09-06). A query the capability
@@ -856,7 +864,7 @@ gathered-cluster tests serve a real local operate listener.
 ## Public contracts and compatibility
 
 None as a library. A command line is an operator surface; nothing depends on
-it as a library. The JSON it emits is what a pipe reads (ADR-0014 clause 10),
+it as a library. The TOML it emits is what a pipe reads (ADR-0014 clause 10),
 and the commands and their output are pre-alpha and unstable.
 
 Bound to `XMIP_ABI_VERSION` and `XMIP_OPERATE_VERSION` through `abi`. A

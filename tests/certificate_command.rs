@@ -190,7 +190,7 @@ fn a_node_is_issued_its_key_certificate_and_anchors_from_the_cluster_s_authority
         &format!("{node}.example"),
         "--out",
         &folder,
-        "--json",
+        "--toml",
     ]);
     let document: serde_json::Value = serde_json::from_str(&said).expect("one document");
     let certificate = document["certificate"].as_str().expect("a path");
@@ -226,7 +226,7 @@ fn a_request_is_made_and_signed_by_the_authority_the_configuration_names() {
         &configuration,
         "--out",
         &kept,
-        "--json",
+        "--toml",
     ]);
     let document: serde_json::Value = serde_json::from_str(&said).expect("one document");
     assert_eq!(document["written"], kept.as_str());
@@ -287,7 +287,7 @@ fn a_node_certificate_carried_across_an_air_gap_is_requested_signed_imported_and
 
     let leaf = Path::new(&tls).join("node.pem").display().to_string();
     let read: serde_json::Value =
-        serde_json::from_str(&answer(&["certificate", "--inspect", &leaf, "--json"]))
+        serde_json::from_str(&answer(&["certificate", "--inspect", &leaf, "--toml"]))
             .expect("one document");
     assert_eq!(read["standing"], "current");
     let serial = read["serial"].as_str().expect("a serial").to_string();

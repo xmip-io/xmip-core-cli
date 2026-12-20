@@ -168,7 +168,7 @@ fn no_message_and_no_act_lists_the_messages_that_failed_paged_by_offset_and_limi
             "4",
             "--limit",
             "1",
-            "--json",
+            "--toml",
         ]),
         "",
     );
@@ -189,7 +189,7 @@ fn a_list_says_plainly_whether_none_failed_or_nothing_is_known() {
     let listed = |surface: &dyn operate::surface::OperatorSurface, json: bool| {
         let mut words = vec!["message", "--location", port.as_str()];
         if json {
-            words.push("--json");
+            words.push("--toml");
         }
         run(surface, &line(&words), "")
     };
@@ -307,7 +307,7 @@ fn a_snapshot_declines_an_action_as_text_and_as_a_document() {
             "--act",
             "dismiss",
             "--yes",
-            "--json",
+            "--toml",
         ]),
         "",
     );

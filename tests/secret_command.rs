@@ -124,7 +124,7 @@ fn the_value_is_read_from_the_file_or_standard_input_and_never_said() {
     assert!(error.contains("reaches no node to set a secret"), "{error}");
     assert!(!format!("{error}{said}").contains(&drawn));
 
-    let (exit, _, error) = run(&surface, &line(&["secret", "--json"]), "");
+    let (exit, _, error) = run(&surface, &line(&["secret", "--toml"]), "");
     assert_eq!(exit, 1);
     assert!(error.contains("lists no secrets"), "{error}");
 }

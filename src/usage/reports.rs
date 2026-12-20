@@ -9,11 +9,13 @@ long its last probe took. An entry not built is listed and says so.
 [name] shows one entry, and how it is opened; a Report opened here,
 read or probed, is opened with:
 
-  --configuration <path>    the node configuration it reads or its
-                            Quest probes, or a cluster's cluster.xmip
-                            with --node; Security, Resilience and
-                            Dependency read a cluster.xmip whole
-  --node <node>             the node a cluster.xmip is sliced for
+  --configuration <path>    node file, cluster file or folder (. for here)
+                            One environment loads automatically. Otherwise
+                            select a number or enter a file path. For
+                            unattended use give the exact file.
+                            For a node report such as Security, name
+                            the node with --node when using a cluster.
+  --node <node>             the node the selected cluster is sliced for
   --parameter <choice>      what it is opened for, as its entry names:
                             the regulation: GDPR, PDL, CLOUD Act,
                             e-Evidence, Data Act or AI Act; of the

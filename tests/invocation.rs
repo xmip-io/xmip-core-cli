@@ -38,17 +38,26 @@ fn a_command_with_its_argument_parses() {
 
     assert_eq!(parsed.command, Command::Health);
     assert_eq!(parsed.argument, "xmip:///");
-    assert!(!parsed.json);
+    assert!(!parsed.format.structured());
     assert!(!parsed.follow);
 }
 
 #[test]
 fn options_sit_anywhere() {
-    let parsed = parsed(&["--json", "validate", "node.xmip"]).expect("parsed");
+    let parsed = parsed(&["--toml", "validate", "node.xmip"]).expect("parsed");
 
     assert_eq!(parsed.command, Command::Validate);
     assert_eq!(parsed.argument, "node.xmip");
-    assert!(parsed.json);
+    assert!(parsed.format.structured());
+}
+
+#[test]
+fn only_single_answers_take_the_toml_option() {
+    assert!(parsed(&["abi", "--json"]).is_err());
+    assert!(parsed(&["health", "--toml", "--follow"]).is_err());
+    assert!(parsed(&["mcp", "--toml"]).is_err());
+    let reply = parsed(&["abi", "--toml"]).expect("parsed");
+    assert_eq!(reply.format, xmip_core_cli::invocation::Format::Toml);
 }
 
 #[test]
@@ -56,7 +65,7 @@ fn follow_implies_json() {
     let parsed = parsed(&["health", "xmip:///", "--follow"]).expect("parsed");
 
     assert!(parsed.follow);
-    assert!(parsed.json);
+    assert!(parsed.format.structured());
 }
 
 #[test]
@@ -232,12 +241,12 @@ fn every_option_is_a_word_of_the_query_and_the_argument_its_pattern() {
         "5",
         "--limit",
         "7",
-        "--json",
+        "--toml",
     ];
     let parsed = parsed(&line).expect("parsed");
 
     assert_eq!(parsed.command, Command::Audit);
-    assert!(parsed.json);
+    assert!(parsed.format.structured());
     assert_eq!(
         parsed.audit,
         Some(AuditAsk {

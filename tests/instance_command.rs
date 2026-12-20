@@ -34,14 +34,14 @@ fn the_line_names_the_work_process_where_and_the_instance_and_a_journey_s_action
         &location,
         "--instance",
         "i-1",
-        "--json",
+        "--toml",
     ]);
     assert_eq!(parsed.command, Command::Instances);
     let asked = parsed.noun.expect("a query");
     assert_eq!(asked.pattern.as_deref(), Some("Order in parts"));
     assert_eq!(asked.location.as_deref(), Some(location.as_str()));
     assert_eq!(asked.selectors.instance.as_deref(), Some("i-1"));
-    assert!(parsed.json);
+    assert!(parsed.format.structured());
 
     assert_eq!(
         refused(&["instances", "--retry"]),
@@ -203,7 +203,7 @@ fn the_list_as_a_document_names_each_instance_by_its_uri() {
     let surface = published.surface();
     let (exit, output, _) = run(
         &surface,
-        &line(&["instances", "Order in parts", "--json"]),
+        &line(&["instances", "Order in parts", "--toml"]),
         "",
     );
     assert_eq!(exit, 0);

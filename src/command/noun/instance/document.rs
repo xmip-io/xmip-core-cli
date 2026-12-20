@@ -1,4 +1,4 @@
-//! `xmip instances --json`: the lists in the shape `xmip_operate.h` section
+//! `xmip instances --toml`: the lists in the shape `xmip_operate.h` section
 //! 29 writes them — each list and each Instance by its URI and the steps a
 //! person drills it by, each hop by the URI of its Definition on the node
 //! that took it (`operate::surface::instance_uri`; ADR-0066, amendment

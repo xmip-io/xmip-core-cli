@@ -116,11 +116,12 @@ fn a_subscription_says_the_send_ports_it_reaches() {
     let written = Written::new("subscriptions");
     let path = written.path;
 
-    let answered = fake::answered(&["subscriptions", "--json"], || {
+    let answered = fake::answered(&["subscriptions", "--toml"], || {
         Box::new(SnapshotSurface::new(&path, Arc::new(xcore::SystemClock)))
     });
 
-    let document: Value = serde_json::from_str(&answered.output).expect("JSON");
+    let text = operate::document::read(&answered.output).expect("TOML");
+    let document: Value = serde_json::from_str(&text).expect("document");
     assert_eq!(
         document["subscriptions"][0]["send_ports"],
         serde_json::json!(["Out"])

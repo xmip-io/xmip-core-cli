@@ -34,7 +34,7 @@ pub fn answer(
     who: &str,
     to: &mut Writers<'_>,
 ) -> i32 {
-    let json = invocation.json;
+    let json = invocation.format.structured();
     let unasked;
     let asked = if let Some(asked) = &invocation.noun {
         asked
@@ -83,7 +83,7 @@ pub fn answer(
 }
 
 /// A query the list does not take, said on `error` — as a document under
-/// `--json` — and exit 2.
+/// `--toml` — and exit 2.
 pub(crate) fn refused(said: &(impl Display + ?Sized), json: bool, error: &mut dyn Write) -> i32 {
     crate::refuse(error, said, json);
     2

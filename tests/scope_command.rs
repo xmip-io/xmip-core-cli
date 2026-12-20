@@ -154,7 +154,7 @@ fn a_row_that_is_not_fine_names_the_leaf_to_drill_to() {
 
 /// A node's row says what the node is for, a role a line beneath it, from
 /// what it published (the owner, 2026-11-12: *what are nodes purpose*), and
-/// in `--json` as its `purpose`; a row that is not a node's has none.
+/// in `--toml` as its `purpose`; a row that is not a node's has none.
 #[test]
 fn a_node_s_row_says_what_the_node_is_for() {
     let cluster = test_cluster();

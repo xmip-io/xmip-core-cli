@@ -172,7 +172,7 @@ fn the_list_says_name_cluster_node_filter_and_what_is_held_as_text_and_as_a_docu
     let location = cluster.node_scope(0);
     let (_, json, _) = run(
         &surface,
-        &line(&["subscriptions", "--location", &location, "--json"]),
+        &line(&["subscriptions", "--location", &location, "--toml"]),
         "",
     );
     let read = document(&json);
@@ -191,7 +191,7 @@ fn the_pattern_drills_and_the_sort_orders() {
 
     let (_, drilled, _) = run(
         &surface,
-        &line(&["subscriptions", "*/subscription/fl*", "--json"]),
+        &line(&["subscriptions", "*/subscription/fl*", "--toml"]),
         "",
     );
     let one = document(&drilled);
@@ -207,7 +207,7 @@ fn the_pattern_drills_and_the_sort_orders() {
             "picked-up",
             "--order",
             "descending",
-            "--json",
+            "--toml",
         ]),
         "",
     );
@@ -331,7 +331,7 @@ fn an_act_its_node_did_not_take_yet_is_said_asked_and_is_no_failure() {
     );
 
     let mut json = pause.to_vec();
-    json.push("--json");
+    json.push("--toml");
     let (exit, said, _) = run(&surface, &line(&json), "");
     assert_eq!(exit, 0);
     let read = document(&said);

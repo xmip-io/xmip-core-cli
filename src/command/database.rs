@@ -32,7 +32,7 @@ pub fn run(invocation: &Invocation, output: &mut dyn Write, error: &mut dyn Writ
         &unasked
     };
 
-    answer(asked, invocation.json, output, error)
+    answer(asked, invocation.format.structured(), output, error)
 }
 
 /// Answer `asked`: exit 0 with the scripts, 1 where the upgrade or its

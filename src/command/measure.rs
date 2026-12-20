@@ -40,7 +40,13 @@ pub fn over(
     if invocation.follow {
         follow::run(surface, chosen, &answer, to.output, to.stop)
     } else {
-        selected(surface, chosen, invocation.json, to.output, to.error)
+        selected(
+            surface,
+            chosen,
+            invocation.format.structured(),
+            to.output,
+            to.error,
+        )
     }
 }
 

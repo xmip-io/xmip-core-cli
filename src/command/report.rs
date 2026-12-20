@@ -11,9 +11,10 @@
 //! where this executable's records go, and each probe read back from there.
 //! An opening is given the publication `--publication` names, as its text,
 //! which the Permission, Firewall & Proxy Report counts each crossing's attempts from.
-//! `--json` is the runtime's document whole; an opening's text is
+//! `--toml` is the runtime's document whole; an opening's text is
 //! `opening`'s.
 
+mod environment;
 mod opening;
 
 use std::fmt;
@@ -70,7 +71,42 @@ pub fn run(invocation: &Invocation, output: &mut dyn Write, error: &mut dyn Writ
         &unasked
     };
 
-    answer(asked, &audited, invocation.json, output, error)
+    if let Some(folder) = asked
+        .configuration
+        .as_deref()
+        .map(Path::new)
+        .filter(|p| p.is_dir())
+    {
+        let mut selected = asked.clone();
+        match environment::select(folder, !invocation.format.structured(), error) {
+            Ok(file) => selected.configuration = Some(file),
+            Err(reason) => {
+                if invocation.format.structured() {
+                    say(
+                        error,
+                        &Json::document(|json| json.string("refused", &reason)),
+                    );
+                } else {
+                    say(error, &reason);
+                }
+                return 1;
+            }
+        }
+        return answer(
+            &selected,
+            &audited,
+            invocation.format.structured(),
+            output,
+            error,
+        );
+    }
+    answer(
+        asked,
+        &audited,
+        invocation.format.structured(),
+        output,
+        error,
+    )
 }
 
 /// Answer `asked`, each probe audited as `audited` says: exit 0, or 1 with

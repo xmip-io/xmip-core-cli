@@ -65,7 +65,7 @@ pub fn run(invocation: &Invocation, output: &mut dyn Write, error: &mut dyn Writ
         &unasked
     };
     let mut answer = Answer {
-        json: invocation.json,
+        json: invocation.format.structured(),
         output,
         error,
     };

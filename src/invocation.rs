@@ -39,14 +39,29 @@ pub struct NounAsk {
     pub selectors: Selectors,
 }
 
+/// One reply for a person or script, or records for an established protocol.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Text,
+    Toml,
+    Transport,
+}
+
+impl Format {
+    #[must_use]
+    pub fn structured(self) -> bool {
+        self != Self::Text
+    }
+}
+
 /// One line, parsed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invocation {
     pub command: Command,
     /// The command's argument, or empty for none.
     pub argument: String,
-    /// One JSON document instead of text; `--follow` implies it.
-    pub json: bool,
+    /// The output requested by the caller.
+    pub format: Format,
     /// JSON Lines as they change, with `health` or `measure`.
     pub follow: bool,
     pub remote: Option<String>,
@@ -84,7 +99,7 @@ impl Invocation {
         Self {
             command: Command::Help,
             argument: String::new(),
-            json: false,
+            format: Format::Text,
             follow: false,
             remote: None,
             local: None,
@@ -138,7 +153,7 @@ impl Invocation {
 #[derive(Default)]
 struct Read<'a> {
     words: Vec<&'a str>,
-    json: bool,
+    toml: bool,
     follow: bool,
     remote: Option<String>,
     local: Option<String>,
@@ -179,7 +194,7 @@ impl<'a> Read<'a> {
         let next = args.get(*index + 1).copied();
 
         match arg {
-            "--json" => self.json = true,
+            "--toml" => self.toml = true,
             "--follow" => self.follow = true,
             "--remote" => {
                 if let Some(refused) = remote_refusal(next) {
@@ -224,7 +239,7 @@ impl<'a> Read<'a> {
     fn finish(self) -> Result<Invocation, Refused> {
         let Some(&word) = self.words.first() else {
             return Ok(Invocation {
-                json: self.json,
+                format: Format::Text,
                 follow: self.follow,
                 remote: self.remote,
                 local: self.local,
@@ -251,6 +266,11 @@ impl<'a> Read<'a> {
     }
 
     fn judged(self, command: Command, named: bool) -> Result<Invocation, Refused> {
+        if self.toml && (self.follow || command == Command::Mcp) {
+            return Err(Refused::from(
+                "--toml is for one answer. It cannot accompany --follow or mcp.",
+            ));
+        }
         if self.follow && !matches!(command, Command::Health | Command::Measure) {
             return Err(Refused::Applies {
                 option: Cow::Borrowed("--follow"),
@@ -337,7 +357,13 @@ impl<'a> Read<'a> {
 
         Ok(Invocation {
             command,
-            json: self.json || self.follow,
+            format: if self.follow {
+                Format::Transport
+            } else if self.toml {
+                Format::Toml
+            } else {
+                Format::Text
+            },
             follow: self.follow,
             remote: self.remote,
             local: self.local,

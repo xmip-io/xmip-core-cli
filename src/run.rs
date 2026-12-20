@@ -14,7 +14,7 @@ use operate::surface::scope_selection::ScopeSelection;
 use xcore::wake::Revision;
 
 use crate::command::{self, Command};
-use crate::invocation::Invocation;
+use crate::invocation::{Format, Invocation};
 use crate::surface_open::Opener;
 use crate::system::user;
 use crate::usage;
@@ -39,7 +39,14 @@ impl fmt::Debug for Writers<'_> {
 /// Answer `invocation`. `help`, and `mcp` — the MCP server's, never
 /// answered here — print the usage.
 pub fn answer(invocation: &Invocation, open: Opener<'_>, to: &mut Writers<'_>) -> i32 {
-    let json = invocation.json;
+    if invocation.format == Format::Toml && invocation.command != Command::Help {
+        return crate::toml_output::render(to, |writers| dispatch(invocation, open, writers));
+    }
+    dispatch(invocation, open, to)
+}
+
+fn dispatch(invocation: &Invocation, open: Opener<'_>, to: &mut Writers<'_>) -> i32 {
+    let json = invocation.format.structured();
     let who = acted::who(invocation.who.as_deref(), user::name());
 
     match invocation.command {
@@ -91,7 +98,7 @@ pub fn answer(invocation: &Invocation, open: Opener<'_>, to: &mut Writers<'_>) -
 // Every command that answers over scopes, once: open the surface, select
 // what the argument names — a wildcard among the scopes that exist
 // (ADR-0059 clause 7) — and refuse a pattern that names nothing here: the
-// words for a person, the same refusal as a document for --json, on the
+// words for a person, the same refusal as a document for --toml, on the
 // error writer and never exit 0.
 fn over(
     invocation: &Invocation,
@@ -110,7 +117,7 @@ fn over(
     match ScopeSelection::of(surface.as_ref(), &invocation.argument) {
         Ok(chosen) => answer(surface.as_ref(), &chosen, to),
         Err(unmatched) => {
-            let said = if invocation.json {
+            let said = if invocation.format.structured() {
                 command::scope::unmatched(&invocation.argument, &unmatched)
             } else {
                 unmatched

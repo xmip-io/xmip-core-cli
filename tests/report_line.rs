@@ -47,7 +47,7 @@ fn the_line_names_the_report_and_what_its_quest_probes() {
         "r",
         "--publication",
         "published.xmip",
-        "--json",
+        "--toml",
     ]);
     assert_eq!(
         probing.report,

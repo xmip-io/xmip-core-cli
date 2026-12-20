@@ -138,7 +138,7 @@ fn the_list_says_subscriber_cluster_node_and_action_as_text_and_as_a_document() 
     let location = cluster.node_scope(1);
     let (_, json, _) = run(
         &surface,
-        &line(&["event-subscriptions", "--location", &location, "--json"]),
+        &line(&["event-subscriptions", "--location", &location, "--toml"]),
         "",
     );
     let read = document(&json);
@@ -175,7 +175,7 @@ fn an_action_is_previewed_on_what_the_query_selects_and_taken_only_with_yes() {
 
     let (exit, said, _) = run(
         &surface,
-        &line(&["event-subscriptions", "--act", "resume", "--json"]),
+        &line(&["event-subscriptions", "--act", "resume", "--toml"]),
         "",
     );
     assert_eq!(exit, 0);
