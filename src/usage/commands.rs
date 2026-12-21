@@ -137,6 +137,7 @@ Get-XmipAudit read. Its options are the query's words:
   --host <name>             programs that declared no location, on that machine
   --program <name>          one program, exactly
   --record <id>             one record, every field and property
+  --category <name>         Audit subject, for example Routing or "Event Subscription"
   --severity <word>         Information, Warning or Error
   --action <word>           one action, exactly
   --from <time>             at or after; RFC 3339, or a date and time read as UTC

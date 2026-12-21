@@ -73,12 +73,22 @@ fn read(directory: &Path, ask: &AuditAsk, json: bool) -> (i32, String, String) {
 #[test]
 fn what_the_operator_asked_is_recorded_in_the_words_of_the_query() {
     let pattern = format!("{}/*", test_cluster().scope());
-    let parsed =
-        parsed(&["audit", &pattern, "--severity", "Error", "--limit", "5"]).expect("parsed");
+    let parsed = parsed(&[
+        "audit",
+        &pattern,
+        "--category",
+        "Event Subscription",
+        "--severity",
+        "Error",
+        "--limit",
+        "5",
+    ])
+    .expect("parsed");
     let said = command_audit::properties(&parsed);
 
     assert_eq!(said["argument"], pattern);
     assert_eq!(said["severity"], "Error");
+    assert_eq!(said["category"], "Event Subscription");
     assert_eq!(said["limit"], "5");
     assert!(!said.contains_key("pattern"));
 }

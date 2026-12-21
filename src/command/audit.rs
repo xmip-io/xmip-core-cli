@@ -245,6 +245,7 @@ fn write_text(output: &mut dyn Write, read: &AuditRead) {
 
 // One record, every field and every property, one to a line.
 fn write_record(output: &mut dyn Write, entry: &AuditEntry) {
+    let categories = entry.categories().names().collect::<Vec<_>>().join(", ");
     let fields = [
         ("audit_id", Some(entry.audit_id.as_str())),
         ("at", Some(entry.at.as_str())),
@@ -256,6 +257,7 @@ fn write_record(output: &mut dyn Write, entry: &AuditEntry) {
         ("cluster", entry.cluster()),
         ("action", Some(entry.action.as_str())),
         ("phase", Some(entry.phase.as_str())),
+        ("category", Some(categories.as_str())),
         ("severity", Some(entry.severity.as_str())),
         ("message", entry.message.as_deref()),
     ];
@@ -315,6 +317,11 @@ fn write_entry(json: &mut Json, entry: &AuditEntry) {
     json.string_or_null("cluster", entry.cluster());
     json.string("action", &entry.action);
     json.string("phase", &entry.phase);
+    json.array("categories", |json| {
+        for name in entry.categories().names() {
+            json.string_value(name);
+        }
+    });
     json.string("severity", &entry.severity);
     json.string_or_null("message", entry.message.as_deref());
     json.string("summary", &entry.summary());

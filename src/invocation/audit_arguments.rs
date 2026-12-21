@@ -7,11 +7,12 @@
 use crate::invocation::Refused;
 
 /// The options that take a value.
-pub const OPTIONS: [&str; 12] = [
+pub const OPTIONS: [&str; 13] = [
     "--location",
     "--host",
     "--program",
     "--record",
+    "--category",
     "--severity",
     "--action",
     "--from",
@@ -33,6 +34,7 @@ pub struct AuditAsk {
     pub host: Option<String>,
     pub program: Option<String>,
     pub record: Option<String>,
+    pub category: Option<String>,
     pub severity: Option<String>,
     pub action: Option<String>,
     pub from: Option<String>,
@@ -57,6 +59,7 @@ impl AuditAsk {
             ("host", self.host.as_deref()),
             ("program", self.program.as_deref()),
             ("record", self.record.as_deref()),
+            ("category", self.category.as_deref()),
             ("severity", self.severity.as_deref()),
             ("action", self.action.as_deref()),
             ("from", self.from.as_deref()),
@@ -136,6 +139,7 @@ pub fn take(
         "host" => asked.host = value,
         "program" => asked.program = value,
         "record" => asked.record = value,
+        "category" => asked.category = value,
         "severity" => asked.severity = value,
         "action" => asked.action = value,
         "from" => asked.from = value,
