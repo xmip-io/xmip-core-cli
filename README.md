@@ -18,6 +18,12 @@ application binary interface (ABI), and Rust to Rust through traits (ADR-0014, a
 rules through the C ABI, so what `xmip` says and what a screen says cannot
 disagree.
 
+When a publication contains a test run, the `xmip health` run line shows
+the selected cluster's published test names and stress level. For example,
+`HeavyPayload` is a test and `normal` is its stress level. The corresponding
+health scope segment is `heavy-payload`. A run with only served nodes
+reports configured traffic instead.
+
 From the estate's root, `cargo build --manifest-path
 module/core/operation/cli/Cargo.toml` builds it into `target/debug`, and the
 build puts `cli.toml` beside it (below). Over a node of your own, name its

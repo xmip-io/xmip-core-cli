@@ -110,19 +110,19 @@ fn health_says_what_the_run_was_started_with_where_a_surface_says_one() {
     let mut surface = estate();
     surface.started = RunHeader::from(Some(&Run {
         cluster: cluster.name.clone(),
-        tests: vec!["RoundTrip".into()],
+        tests: vec!["HeavyPayload".into()],
         nodes: vec![receiver.clone(), processor.clone()],
         roles: vec![
             format!("{receiver}=receiving"),
             format!("{processor}=work-processing+sending"),
         ],
         capabilities: vec![format!("{receiver}=online")],
-        stress: "calm".into(),
+        stress: "normal".into(),
         ..Run::default()
     }));
     let line = format!(
-        "RoundTrip · {} · nodes {receiver}=receiving {processor}=work-processing+sending · Node \
-         capabilities {receiver}=online · calm",
+        "HeavyPayload · {} · nodes {receiver}=receiving {processor}=work-processing+sending · Node \
+         capabilities {receiver}=online · normal",
         cluster.name
     );
 
