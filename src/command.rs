@@ -8,6 +8,7 @@ pub mod certificate;
 pub mod database;
 pub mod follow;
 pub mod health;
+pub mod integration;
 pub mod json_selection;
 pub mod measure;
 pub mod noun;
@@ -45,6 +46,8 @@ pub enum Command {
     Resume,
     /// Check a node configuration without starting it.
     Validate,
+    /// Offline export and staged import of Integration designs.
+    Integration,
     /// A person's or a node's certificate, and the cluster's authority
     /// (ADR-0034, amendments 2026-10-15 and 2026-10-22).
     Certificate,
@@ -82,7 +85,7 @@ pub enum Command {
 impl Command {
     /// Every command's word, its command, and the fewest and most
     /// arguments it takes.
-    pub const KNOWN: [(&'static str, Self, usize, usize); 22] = [
+    pub const KNOWN: [(&'static str, Self, usize, usize); 23] = [
         ("help", Self::Help, 0, 0),
         ("abi", Self::Abi, 0, 0),
         ("status", Self::Status, 1, 1),
@@ -94,6 +97,7 @@ impl Command {
         ("pause", Self::Pause, 1, 1),
         ("resume", Self::Resume, 1, 1),
         ("validate", Self::Validate, 1, 1),
+        ("integration", Self::Integration, 4, 6),
         ("certificate", Self::Certificate, 0, 1),
         ("database", Self::Database, 1, 1),
         ("audit", Self::Audit, 0, 1),

@@ -37,6 +37,12 @@ impl fmt::Display for Refused {
                 fewest,
                 most,
             } => {
+                if *most > 1 {
+                    return write!(
+                        f,
+                        "'{command}' takes {fewest} to {most} arguments. Try 'xmip help'."
+                    );
+                }
                 let takes = if *most == 0 {
                     "no argument"
                 } else if *fewest == 0 {

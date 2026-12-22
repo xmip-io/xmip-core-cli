@@ -73,6 +73,7 @@ fn dispatch(invocation: &Invocation, open: Opener<'_>, to: &mut Writers<'_>) -> 
             };
             command::scope::apply(surface, chosen, (action, who), json, to.output, to.error)
         }),
+        Command::Integration => command::integration::run(invocation, to.output, to.error),
         Command::Validate => {
             command::validate::run(&invocation.argument, json, to.output, to.error)
         }

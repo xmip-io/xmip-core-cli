@@ -60,6 +60,8 @@ pub struct Invocation {
     pub command: Command,
     /// The command's argument, or empty for none.
     pub argument: String,
+    /// Positional file arguments and action for offline promotion.
+    pub integration: Vec<String>,
     /// The output requested by the caller.
     pub format: Format,
     /// JSON Lines as they change, with `health` or `measure`.
@@ -99,6 +101,7 @@ impl Invocation {
         Self {
             command: Command::Help,
             argument: String::new(),
+            integration: Vec::new(),
             format: Format::Text,
             follow: false,
             remote: None,
@@ -296,7 +299,14 @@ impl<'a> Read<'a> {
             return Err(refused);
         }
 
-        let argument = if named {
+        let mut integration = Vec::new();
+        if command == Command::Integration {
+            if self.local.is_some() || self.remote.is_some() || self.snapshot.is_some() {
+                return Err(Refused::from("Integration uses explicit files, no live target."));
+            }
+            integration = self.words[1..].iter().copied().map(String::from).collect();
+        }
+        let argument = if named || command == Command::Integration {
             self.words[1].to_string()
         } else {
             String::new()
@@ -382,6 +392,7 @@ impl<'a> Read<'a> {
             secret,
             report,
             argument,
+            integration,
         })
     }
 }

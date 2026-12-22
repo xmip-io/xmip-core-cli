@@ -15,6 +15,36 @@ fn parsed(words: &[&str]) -> Result<Invocation, String> {
 }
 
 #[test]
+fn promotion_keeps_the_package_profile_and_values_in_order() {
+    let files = [
+        "import",
+        "Production site.xmip",
+        "Orders.toml",
+        "New candidate.xmip",
+        "Profile.toml",
+        "Site.toml",
+    ];
+    let mut args = vec!["integration"];
+    args.extend(files);
+    args.push("--toml");
+    let invocation = parsed(&args).expect("import");
+    assert_eq!(invocation.command, Command::Integration);
+    assert_eq!(invocation.argument, "import");
+    assert_eq!(invocation.integration, files);
+    assert!(invocation.format.structured());
+}
+
+#[test]
+fn promotion_requires_files_and_refuses_a_live_target() {
+    let mut args = vec!["integration", "export", "Dev.xmip", "Order to cash"];
+    assert!(parsed(&args).is_err());
+    args.push("Orders.toml");
+    assert!(parsed(&args).is_ok());
+    args.extend(["--local", "runtime"]);
+    assert!(parsed(&args).is_err());
+}
+
+#[test]
 fn no_arguments_is_help() {
     let parsed = parsed(&[]).expect("help");
 

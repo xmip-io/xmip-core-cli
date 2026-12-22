@@ -21,6 +21,7 @@ name = "xmip"
 path = "src/main.rs"
 
 [dependencies]
+configure = { workspace = true }
 # Rust to Rust, through traits (ADR-0014, amendment 2026-10-12): the
 # surface every command reads (`operate::surface`) — a published snapshot,
 # or a node's operate listener here or on another machine — and the

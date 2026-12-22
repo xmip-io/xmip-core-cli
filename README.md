@@ -913,3 +913,8 @@ example, is the first of the seven conformance rules in section 11 of
 `doc/specification.md` in xmip-core-abi.
 
 Status: pre-alpha.
+
+## Integration promotion
+
+Use `xmip integration export`, `bindings` and `import` to stage a candidate offline.
+See `module/platform/configure/doc/integration-promotion.md` in the Xmip workspace for examples.
