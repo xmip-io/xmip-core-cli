@@ -12,6 +12,11 @@ node's own words: the cluster, gathered by which node, and how many of
 its nodes it reached. A node that gathers none answers for itself.
 Which of the two, the node's answer decides, never its name.
 
+A single store uses local ownership. The Resilience report shows the
+administrator's configuration. A witnessed pair can promote a standby
+after primary loss. Writes wait for both data copies. Database-managed
+failover relies on the database administrator's policy.
+
 The runtime is linked into this executable, which needs no .NET. A
 node is operated over gRPC to its operate listener, on this machine at
 its local endpoint and on another at its operate address, through the
