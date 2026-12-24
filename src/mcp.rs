@@ -8,6 +8,7 @@
 //! no more than an Observer (ADR-0009, amendment 2026-09-06), whatever the
 //! role it holds.
 
+mod prompts;
 pub mod resources;
 pub mod server;
 pub mod tools;

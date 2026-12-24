@@ -57,8 +57,9 @@ it directly, and accept one through a trusted proxy, from an untrusted
 one or directly. From the publication given, it says how often Xmip
 attempted each crossing, how often it was refused and when last;
 without one nothing is counted. A crossing opened in full with --row
-that goes through a proxy is probed through it, an inspecting proxy's
-certificate flagged as another's.
+that goes through a proxy is probed through it. The Send Location's
+explicit destination port takes precedence over the protocol default.
+An inspecting proxy's certificate is flagged as another's.
 
   xmip report
   xmip report Regulation --configuration cluster.xmip --node <node> --parameter GDPR

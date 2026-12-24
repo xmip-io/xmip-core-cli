@@ -19,6 +19,7 @@ fn a_quest_taking_no_parameter_shows_its_rows_and_opens_one_in_full() {
         .into_iter()
         .find(|entry| {
             entry["levels"].is_array()
+                && entry["row"] == "crossing"
                 && entry["parameter"].is_null()
                 && entry["available"] == true
                 && entry["expect"].is_string()

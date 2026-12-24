@@ -328,9 +328,13 @@ Code language server speaks — protocol revision `2025-11-25` (and `2025-06-18`
 `2025-03-26` when a client asks for one of them). Stdout carries protocol
 messages and nothing else; what the server says of itself goes to stderr. It
 answers `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
-`resources/templates/list` and `resources/read`, takes
+`resources/templates/list`, `resources/read`, `prompts/list` and `prompts/get`, takes
 `notifications/initialized` and every other notification unanswered, and
 answers any other method with JSON-RPC's *method not found*.
+
+The prompts `explain-health` and `review-crossings` take one `scope` URI
+from this installation's `resources/list`. Requesting a prompt only prepares
+guidance. Opening a full report row through a proxy can contact that proxy.
 
 **Its tools are the read commands**, named by their word on the line —
 `abi`, `status`, `health`, `measure`, `list`, `show`, `validate`, `audit`,

@@ -1,8 +1,8 @@
 //! The MCP server itself: each message a line on standard input answered by
 //! one on standard output, protocol messages and nothing else there, what
 //! the server says of itself on stderr. It answers `initialize`, `ping`,
-//! `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`
-//! and `resources/read`, takes every notification unanswered, and answers
+//! `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`,
+//! `resources/read`, `prompts/list` and `prompts/get`. It ignores notifications and answers
 //! any other method with JSON-RPC's method not found.
 
 use std::fmt;
@@ -19,7 +19,7 @@ use crate::command::Command;
 use crate::command_audit;
 use crate::invocation::{Invocation, Refused};
 use crate::json::Json;
-use crate::mcp::{error, resources, result, tools};
+use crate::mcp::{error, prompts, resources, result, tools};
 use crate::run::{self, Writers};
 use crate::say;
 use crate::surface_open::{Opener, Surface};
@@ -135,6 +135,8 @@ impl<'a> McpServer<'a> {
             "ping" => result(id, |_| {}),
             "tools/list" => result(id, tools::write_list),
             "tools/call" => self.call(id, parameters),
+            "prompts/list" => result(id, prompts::list),
+            "prompts/get" => prompts::get(self, id, parameters),
             "resources/list" => resources::list(self, id),
             "resources/templates/list" => result(id, resources::write_templates),
             "resources/read" => resources::read(self, id, parameters),
@@ -284,6 +286,7 @@ fn initialize(json: &mut Json, parameters: Option<&Value>) {
     );
     json.object("capabilities", |json| {
         json.object("tools", |json| json.boolean("listChanged", false));
+        json.object("prompts", |json| json.boolean("listChanged", false));
         json.object("resources", |json| {
             json.boolean("listChanged", false);
             json.boolean("subscribe", false);

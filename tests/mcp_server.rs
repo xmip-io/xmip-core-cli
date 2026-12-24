@@ -72,6 +72,14 @@ fn session_script(node: &str, orders: &str) -> String {
         ),
         request(8, "resources/subscribe", "{}"),
         "not json".to_string(),
+        request(9, "prompts/list", "{}"),
+        request(
+            10,
+            "prompts/get",
+            &call("review-crossings", &format!(r#""scope":"{orders}""#)),
+        ),
+        request(11, "prompts/get", &call("explain-health", r#""scope":"*""#)),
+        request(12, "prompts/get", &call("missing", "")),
     ];
     format!("{}\n", script.join("\n"))
 }
@@ -109,7 +117,7 @@ fn a_session_reads_the_scope_tree_and_answers_by_the_commands() {
         .map(|line| serde_json::from_str(line).expect("JSON"))
         .collect();
     assert_eq!(exit, 0);
-    assert_eq!(answers.len(), 9, "{text}");
+    assert_eq!(answers.len(), 13, "{text}");
     assert!(answers.iter().all(|answer| answer["jsonrpc"] == "2.0"));
 
     let initialized = &answers[0]["result"];
@@ -193,6 +201,21 @@ fn a_session_reads_the_scope_tree_and_answers_by_the_commands() {
     assert_eq!(error_code(&answers[7]), code::METHOD_NOT_FOUND);
     assert_eq!(error_code(&answers[8]), code::PARSE_ERROR);
     assert_eq!(answers[8]["id"], Value::Null);
+
+    assert!(initialized["capabilities"]["prompts"].is_object());
+    assert_eq!(
+        answers[9]["result"]["prompts"][1]["name"],
+        "review-crossings"
+    );
+    let message = &answers[10]["result"]["messages"][0];
+    assert_eq!(message["role"], "user");
+    assert!(
+        message["content"]["text"]
+            .as_str()
+            .is_some_and(|t| t.contains(&orders))
+    );
+    assert_eq!(error_code(&answers[11]), code::INVALID_PARAMS);
+    assert_eq!(error_code(&answers[12]), code::INVALID_PARAMS);
 
     // Each answer is audited as the command it is.
     let audited = std::fs::read_to_string(directory.join("audit.toml")).expect("records");
