@@ -38,10 +38,11 @@ read or probed, is opened with:
                             what is behind it and the actions that
                             close it
   --publication <path>      a publication, a node's own or its
-                            cluster's gathered one: the Firewall &
-                            Proxy Report counts each crossing's
-                            attempts from it; every other Report
-                            ignores it
+                            cluster's gathered one. Supplies crossing
+                            counts and Dependency evidence. Capacity
+                            and Throughput and latency read the selected
+                            node's measurements from it or, if omitted,
+                            ask the local node.
 
 The Permission, Firewall & Proxy Report shows what is blocked and why: for every
 node of the cluster's file, each crossing it makes or accepts, inbound

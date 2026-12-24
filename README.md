@@ -755,7 +755,9 @@ ADR-0079). It counts how often Xmip attempted each, how often it was
 refused and when last from the publication `--publication` names — a
 node's own or its cluster's gathered one, read and handed to the runtime as
 its text, a file that cannot be read FAILED, exit 1; without one nothing is
-counted, and every other Report ignores it. A crossing opened in full with
+counted for crossings. Dependency reads deployments and traffic from the
+publication. Capacity and Throughput and latency use the selected node's
+measurements from it or ask the local node if omitted. A crossing opened in full with
 `--row` that goes through a proxy is probed through it, an inspecting
 proxy's certificate flagged. It takes no `--parameter`. Where the audit cannot be read, every Report is listed all
 the same, each Quest's entry says its last probe could not be read, and the
