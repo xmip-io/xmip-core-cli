@@ -16,6 +16,7 @@ pub(crate) const USAGE: &str = r#"xmip — the Xmip command line
                             node what it is for
   xmip pause <scope>        pause everything at and beneath a scope
   xmip resume <scope>       resume everything at and beneath a scope
+  xmip integration preprocess <design.xmip> <values.toml> <candidate.xmip>
   xmip integration export <source.xmip> <name> <package.toml>
   xmip integration bindings <site.xmip> <package.toml> <bindings.toml>
   xmip integration import <target.xmip> <package.toml> <candidate.xmip>
