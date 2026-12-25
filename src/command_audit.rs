@@ -77,6 +77,33 @@ pub fn properties(invocation: &Invocation) -> BTreeMap<String, String> {
     stated("snapshot", invocation.snapshot.as_deref());
     stated("who", invocation.who.as_deref());
 
+    stated("location", invocation.location.as_deref());
+    if let Some(action) = invocation.act {
+        stated("act", action.declared().map(|(_, act)| act.name));
+        stated("action_id", Some(&action.wire().to_string()));
+        stated("yes", Some(if invocation.yes { "yes" } else { "no" }));
+    }
+    if let Some(noun) = &invocation.noun {
+        let target = &noun.selectors;
+        stated("location", noun.location.as_deref());
+        stated("id", target.id.map(|id| id.to_string()).as_deref());
+        stated("name", target.name.as_deref());
+        stated("instance", target.instance.as_deref());
+        stated("message", target.message.as_deref());
+        stated("kind", target.kind.as_deref());
+    }
+    if let Some(certificate) = &invocation.certificate {
+        stated("revoke", certificate.revoke.as_deref());
+        stated("reason", certificate.reason.as_deref());
+        stated("node", certificate.node.as_deref());
+        stated("authority", certificate.authority.as_deref());
+    }
+    if let Some(secret) = &invocation.secret {
+        stated("set", secret.set.then_some("yes"));
+        stated("name", Some(&secret.name));
+        stated("kind", secret.kind.as_deref());
+    }
+
     for (key, value) in invocation.audit.iter().flat_map(AuditAsk::pairs) {
         if key != "pattern" {
             said.insert(key, value);
