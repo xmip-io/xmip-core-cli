@@ -9,6 +9,7 @@ use std::io::Write;
 use operate::surface::OperatorSurface;
 use operate::surface::acted::SecretRecord;
 
+use crate::command::outcome;
 use crate::invocation::secret_arguments::SecretAsk;
 use crate::json::Json;
 use crate::run::Writers;
@@ -71,7 +72,7 @@ pub fn set(
 
     let kind = asked.kind.as_deref().unwrap_or_default();
     let done = surface.set_secret(node, &asked.name, (kind, &value), who);
-    // Taken on the output, refused on the error stream.
+    // Taken on the output, refused or uncertain on the error stream.
     let said: &mut dyn Write = if done.applied {
         &mut *to.output
     } else {
@@ -84,6 +85,7 @@ pub fn set(
                 document.string("node", &done.node);
                 document.string("name", &done.name);
                 document.boolean("applied", done.applied);
+                document.string("outcome", done.outcome.word());
                 document.string("result", &done.result);
             }),
         );
@@ -93,7 +95,7 @@ pub fn set(
         say(said, &done.result);
     }
 
-    i32::from(!done.applied)
+    outcome::exit([done.outcome])
 }
 
 /// The secrets as one document, never a value.

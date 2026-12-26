@@ -7,12 +7,12 @@
 use std::io::Write;
 
 use operate::surface::OperatorSurface;
-use operate::surface::acted::{ActOutcome, ScopeAction, ScopeOperation};
+use operate::surface::acted::{ScopeAction, ScopeOperation};
 use operate::surface::english;
 use operate::surface::scope_item::ScopeItem;
 use operate::surface::scope_selection::ScopeSelection;
 
-use crate::command::{json_selection, measure};
+use crate::command::{json_selection, measure, outcome};
 use crate::json::Json;
 use crate::say;
 use crate::text_table::left;
@@ -126,7 +126,8 @@ pub fn show_scope(
 /// Pause or resume every scope the argument selected, as `who`. A wildcard
 /// adds no reach: one act already reaches everything beneath the scope it
 /// names (ADR-0027), so a pattern names several subtrees rather than
-/// opening a wider one. The exit is non-zero where any was refused; one
+/// opening a wider one. The exit is 3 where any is uncertain, else 1
+/// where any was refused; one
 /// asked of a node that has not taken it yet is not refused (ADR-0014,
 /// amendment 2026-12-09).
 pub fn apply(
@@ -170,17 +171,13 @@ pub fn apply(
         say(output, &document);
     } else {
         for operation in &done {
-            let said: &mut dyn Write = if refused(operation) { error } else { output };
+            let refused = outcome::complains(operation.outcome);
+            let said: &mut dyn Write = if refused { error } else { output };
             say(said, &operation.result);
         }
     }
 
-    i32::from(done.iter().any(refused))
-}
-
-/// Whether the node, or the surface before it, refused it.
-fn refused(operation: &ScopeOperation) -> bool {
-    operation.outcome == ActOutcome::Refused
+    outcome::exit(done.iter().map(|operation| operation.outcome))
 }
 
 /// The direct children of one scope, one row each.
@@ -219,7 +216,7 @@ pub fn list_scope(
 }
 
 /// Pause or resume one scope and say what its node said: exit 1 where it
-/// was refused.
+/// was refused, 3 where it may have been done.
 pub fn apply_scope(
     surface: &dyn OperatorSurface,
     scope: &str,
@@ -239,13 +236,13 @@ pub fn apply_scope(
             json.string("result", &operation.result);
         });
         say(output, &document);
-    } else if refused(&operation) {
+    } else if outcome::complains(operation.outcome) {
         say(error, &operation.result);
     } else {
         say(output, &operation.result);
     }
 
-    i32::from(refused(&operation))
+    outcome::exit([operation.outcome])
 }
 
 /// A pattern that named nothing, for a program: `--toml` promises

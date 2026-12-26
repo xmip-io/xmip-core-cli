@@ -4,7 +4,7 @@
 //! the type does not declare it; without `--yes` it is previewed and
 //! nothing is asked; with `--yes` the surface is asked once, carrying
 //! every object it applies to with the state it was listed in; what no
-//! node takes is greyed and never asked; the old per-act options are
+//! node takes is grayed and never asked; the old per-act options are
 //! unknown options.
 
 #[path = "support/fake.rs"]
@@ -180,6 +180,31 @@ fn yes_asks_the_surface_once_with_every_object_the_action_applies_to() {
 }
 
 #[test]
+fn an_act_that_may_have_been_done_is_uncertain_and_exits_three() {
+    let mut surface = surface();
+    surface.acted = (ActOutcome::Uncertain, "the line dropped".into());
+
+    // edi is paused already and refused: uncertain wins over it.
+    let act = ["subscriptions", "--act", "pause", "--yes"];
+    let (exit, said, error) = run(&surface, &line(&act), "");
+    assert_eq!((exit, said.as_str()), (3, ""));
+    assert!(
+        error.contains("UNCERTAIN: Subscription 'orders'"),
+        "{error}"
+    );
+
+    let mut documented = act.to_vec();
+    documented.push("--toml");
+    let (exit, said, _) = run(&surface, &line(&documented), "");
+    assert_eq!(exit, 3);
+    let read = document(&said);
+    let results = read["results"].as_array().expect("results");
+    let orders = results.iter().find(|one| one["target"] == "orders");
+    let outcome = orders.map(|one| one["outcome"].clone());
+    assert_eq!(outcome, Some("uncertain".into()));
+}
+
+#[test]
 fn yes_as_a_document_says_a_result_for_every_object() {
     let surface = surface();
     let (exit, said, _) = run(
@@ -310,7 +335,7 @@ fn acted(
 }
 
 #[test]
-fn what_no_node_takes_is_previewed_greyed_and_never_asked() {
+fn what_no_node_takes_is_previewed_grayed_and_never_asked() {
     let surface = surface();
     let node = node_scope(0);
     let subject = IdentityObject {

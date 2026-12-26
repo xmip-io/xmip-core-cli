@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use action::ActionId;
 use observe::{Count, Counted, DeadMessage, EventSubscription, Health, HealthRecord};
 use observe::{Subscription, WorkProcessInstances};
-use operate::surface::acted::{ActOutcome, Acted, ScopeAction, ScopeOperation};
+use operate::surface::acted::{ActOutcome, Acted, ScopeAction, ScopeOperation, SecretOperation};
 use operate::surface::failed_message_list::FailedMessageList;
 use operate::surface::run_header::RunHeader;
 use operate::surface::scope_tree;
@@ -185,6 +185,27 @@ impl OperatorSurface for FakeSurface {
             said: self.acted.1.clone(),
         };
         vec![acted; objects.len()]
+    }
+
+    // A fake keeps no secret; where its `acted` is no refusal it says that
+    // of one set, as a node says it at its door.
+    fn set_secret(
+        &self,
+        node: &str,
+        name: &str,
+        (_kind, _value): (&str, &str),
+        _who: &str,
+    ) -> SecretOperation {
+        let acted = match self.acted.0 {
+            ActOutcome::Refused => {
+                Acted::declined(format!("{SOURCE} reaches no node to set a secret"))
+            }
+            outcome => Acted {
+                outcome,
+                said: self.acted.1.clone(),
+            },
+        };
+        SecretOperation::of(node, name, &acted)
     }
 
     fn declines(&self) -> Option<String> {

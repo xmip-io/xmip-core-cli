@@ -207,6 +207,29 @@ fn a_refused_pause_goes_to_stderr_with_exit_one() {
     assert!(text(error).contains("a fake cannot be paused"));
 }
 
+/// A pause sent to a node that never answered may have been done: said
+/// uncertain on stderr with an exit of its own, never as a refusal.
+#[test]
+fn a_pause_that_may_have_been_done_is_uncertain_and_not_refused() {
+    let scope = test_cluster().node_scope(0);
+    let mut surface = FakeSurface::new(Vec::new());
+    surface.acted = (ActOutcome::Uncertain, "the line dropped".to_string());
+    let pause = (ScopeAction::Pause, "test");
+    let (mut output, mut error, mut json) = (Vec::new(), Vec::new(), Vec::new());
+
+    let exit = scope::apply_scope(&surface, &scope, pause, false, &mut output, &mut error);
+    let mut quiet = Vec::new();
+    let documented = scope::apply_scope(&surface, &scope, pause, true, &mut json, &mut quiet);
+
+    assert_eq!((exit, documented), (3, 3));
+    assert_eq!(text(output), "");
+    let said = text(error);
+    assert_eq!(said.trim(), "UNCERTAIN: the line dropped");
+    let told: Value = serde_json::from_str(&text(json)).expect("JSON");
+    assert_eq!(told["outcome"], "uncertain");
+    assert_eq!(told["applied"], false);
+}
+
 /// A pause its node took says OK, and one asked of a node that did not
 /// take it within its door's bound says ASKED: each on stdout with exit
 /// zero, and its outcome in the document (ADR-0014, amendment 2026-12-09).

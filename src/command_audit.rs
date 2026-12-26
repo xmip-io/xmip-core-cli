@@ -1,7 +1,8 @@
 //! Every invocation audited as program `xmip` through the audit capability
 //! (ADR-0062): the command as it begins — action its command's name, phase
 //! Begin, the arguments and options as properties — its end, a non-zero
-//! exit as a Failure with what it said on stderr, a line that could not be
+//! exit as a Failure with what it said on stderr — or, of an act that may
+//! have been done, as uncertain — a line that could not be
 //! obeyed as `refused`, and anything unhandled before the process ends as
 //! it would have. Records go to `AuditDirectory` in `cli.toml`, else where
 //! the capability decides: `XMIP_AUDIT_DIRECTORY`, else the operating
@@ -11,12 +12,14 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use audit_file::FileSink;
+use operate::surface::acted::ActOutcome;
+use operate::surface::english;
 use xaudit::AuditError;
 use xaudit::emit::AuditOutcome;
 use xaudit::program_audit::ProgramAudit;
 use xcore::{ExecutionPhase, Severity};
 
-use crate::command::Command;
+use crate::command::{self, Command, outcome};
 use crate::invocation::Invocation;
 use crate::invocation::audit_arguments::AuditAsk;
 use crate::surface_open;
@@ -104,6 +107,9 @@ pub fn properties(invocation: &Invocation) -> BTreeMap<String, String> {
         stated("kind", secret.kind.as_deref());
     }
 
+    for (key, value) in integration(invocation) {
+        said.insert(key.to_string(), value);
+    }
     for (key, value) in invocation.audit.iter().flat_map(AuditAsk::pairs) {
         if key != "pattern" {
             said.insert(key, value);
@@ -111,6 +117,26 @@ pub fn properties(invocation: &Invocation) -> BTreeMap<String, String> {
     }
 
     said
+}
+
+// What an integration line reads and writes: each file by its full path,
+// never what is in it, and the Integration an export takes by its name.
+fn integration(invocation: &Invocation) -> Vec<(&'static str, String)> {
+    let named = match invocation.argument.as_str() {
+        "preprocess" => ["cluster", "values", "output"].as_slice(),
+        "export" => &["cluster", "name", "output"],
+        _ => &["cluster", "package", "output", "profile", "values"],
+    };
+    let given = invocation.integration.iter().skip(1);
+
+    named
+        .iter()
+        .zip(given)
+        .map(|(&key, given)| match key {
+            "name" => (key, given.clone()),
+            _ => (key, command::full(given).display().to_string()),
+        })
+        .collect()
 }
 
 /// The command as it begins.
@@ -124,35 +150,46 @@ pub fn begun(audit: &ProgramAudit, invocation: &Invocation) {
     ));
 }
 
-/// Its end: Finished at 0, else a Failure saying what it said on stderr or,
-/// where it said nothing, its exit.
+/// Its end: Finished at 0; a warning with `outcome` uncertain where an act
+/// may have been done, which is neither finished nor failed; else a Failure.
+/// Each says what the line said on stderr or, where it said nothing, its
+/// exit.
 pub fn ended(audit: &ProgramAudit, invocation: &Invocation, exit: i32, complaint: &str) {
     let mut said = properties(invocation);
     said.insert("exit".to_string(), exit.to_string());
 
-    kept(if exit == 0 {
-        audit.record(
-            action(invocation.command),
-            ExecutionPhase::Finished,
-            Severity::Information,
-            None,
-            said,
-        )
-    } else {
-        let words = complaint.trim();
-        let failure: Cow<'_, str> = if words.is_empty() {
-            Cow::Owned(format!("exit {exit}"))
-        } else {
-            Cow::Borrowed(words)
-        };
-        audit.record(
-            action(invocation.command),
+    let words = complaint.trim();
+    let (phase, severity, message): (_, _, Option<Cow<'_, str>>) = match exit {
+        0 => (ExecutionPhase::Finished, Severity::Information, None),
+        outcome::UNCERTAIN => {
+            let uncertain = ActOutcome::Uncertain;
+            said.insert("outcome".to_string(), uncertain.word().to_string());
+            let words = if words.is_empty() {
+                Cow::Owned(uncertain.said(english::UNCERTAIN_ACT))
+            } else {
+                Cow::Borrowed(words)
+            };
+            (ExecutionPhase::Execute, Severity::Warning, Some(words))
+        }
+        _ if words.is_empty() => (
             ExecutionPhase::Failure,
             Severity::Error,
-            Some(&failure),
-            said,
-        )
-    });
+            Some(Cow::Owned(format!("exit {exit}"))),
+        ),
+        _ => (
+            ExecutionPhase::Failure,
+            Severity::Error,
+            Some(Cow::Borrowed(words)),
+        ),
+    };
+
+    kept(audit.record(
+        action(invocation.command),
+        phase,
+        severity,
+        message.as_deref(),
+        said,
+    ));
 }
 
 /// A line that could not be obeyed, with why.

@@ -9,13 +9,13 @@ mod fake;
 mod noun_support;
 
 use configure::fixture::test_cluster;
-use operate::surface::acted::SecretRecord;
+use operate::surface::acted::{ActOutcome, SecretRecord};
 use xmip_core_cli::command::Command;
 use xmip_core_cli::command::noun::secret;
 use xmip_core_cli::invocation::secret_arguments::SecretAsk;
 
 use fake::FakeSurface;
-use noun_support::{Published, line, refused, run};
+use noun_support::{Published, document, line, refused, run};
 
 #[test]
 fn the_secret_is_the_argument_its_kind_and_file_options_and_set_the_act() {
@@ -130,6 +130,23 @@ fn the_value_is_read_from_the_file_or_standard_input_and_never_said() {
 }
 
 #[test]
+fn a_secret_that_may_have_been_set_is_uncertain_and_not_refused() {
+    let mut surface = FakeSurface::new(Vec::new());
+    surface.acted = (ActOutcome::Uncertain, "the line dropped".into());
+    let set = ["secret", "partner-x", "--set", "--kind", "key"];
+
+    let (exit, said, error) = run(&surface, &line(&set), "a value");
+    assert_eq!((exit, said.as_str()), (3, ""));
+    assert_eq!(error.trim(), "UNCERTAIN: the line dropped");
+
+    let mut documented = set.to_vec();
+    documented.push("--toml");
+    let (exit, _, error) = run(&surface, &line(&documented), "a value");
+    assert_eq!(exit, 3);
+    assert_eq!(document(&error)["outcome"], "uncertain");
+}
+
+#[test]
 fn a_listing_says_each_secret_by_name_kind_and_when_never_a_value() {
     let one = SecretRecord {
         name: "partner-x".into(),
@@ -137,9 +154,9 @@ fn a_listing_says_each_secret_by_name_kind_and_when_never_a_value() {
         set_unix_nanos: 0,
         set_by: "CN=alice".into(),
     };
-    let document = secret::document("FAKE", &[one]);
+    let listed = secret::document("FAKE", &[one]);
 
-    assert!(document.contains("\"name\":\"partner-x\""), "{document}");
-    assert!(document.contains("\"kind\":\"key\""), "{document}");
-    assert!(!document.contains("value"), "{document}");
+    assert!(listed.contains("\"name\":\"partner-x\""), "{listed}");
+    assert!(listed.contains("\"kind\":\"key\""), "{listed}");
+    assert!(!listed.contains("value"), "{listed}");
 }

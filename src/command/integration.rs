@@ -6,7 +6,9 @@ use crate::say;
 
 pub fn run(invocation: &Invocation, output: &mut dyn Write, error: &mut dyn Write) -> i32 {
     let args = &invocation.integration;
-    if let Err(why) = configure::dependency::package::stage(args) {
+    operate::catalogue::carried();
+    let declared = runtime::catalogue::declarations();
+    if let Err(why) = configure::dependency::package::stage(args, &declared) {
         say(error, &why);
         return 1;
     }

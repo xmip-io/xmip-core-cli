@@ -302,7 +302,9 @@ impl<'a> Read<'a> {
         let mut integration = Vec::new();
         if command == Command::Integration {
             if self.local.is_some() || self.remote.is_some() || self.snapshot.is_some() {
-                return Err(Refused::from("Integration uses explicit files, no live target."));
+                return Err(Refused::from(
+                    "Integration uses explicit files, no live target.",
+                ));
             }
             integration = self.words[1..].iter().copied().map(String::from).collect();
         }

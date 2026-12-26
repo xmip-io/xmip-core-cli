@@ -16,12 +16,16 @@ pub(crate) const USAGE: &str = r#"xmip — the Xmip command line
                             node what it is for
   xmip pause <scope>        pause everything at and beneath a scope
   xmip resume <scope>       resume everything at and beneath a scope
-  xmip integration preprocess <design.xmip> <values.toml> <candidate.xmip>
-  xmip integration export <source.xmip> <name> <package.toml>
-  xmip integration bindings <site.xmip> <package.toml> <bindings.toml>
-  xmip integration import <target.xmip> <package.toml> <candidate.xmip>
-                          [bindings.toml [values.toml]]
-                            create a new file without activating or overwriting
+  xmip integration <action> <file> <with> <new-file> [bindings.toml] [values.toml]
+                            a new file made offline, never activated and
+                            never over one that exists; <action> is one of
+                            preprocess <design.xmip> <values.toml>
+                            <candidate.xmip>;
+                            export <source.xmip> <name> <package.toml>;
+                            bindings <site.xmip> <package.toml>
+                            <bindings.toml>;
+                            import <target.xmip> <package.toml>
+                            <candidate.xmip> [bindings.toml [values.toml]]
   xmip validate <toml>      check a node configuration without starting it
   xmip certificate [file]
                             a person's key and request (--operator) or
@@ -115,7 +119,9 @@ A paused scope takes no new work until it is resumed: a node, its
 receive, send or process stage, named where it begins (<node>/SendPort
 holds the send stage), or a Receive Location, Send Port or Work
 Process it runs. The node it is on takes the act at its door and
-says OK, or ASKED where it has not taken it yet (exit 0).
+says OK, or ASKED where it has not taken it yet (exit 0). UNCERTAIN
+(exit 3) is neither taken nor refused: the node was lost after it was
+asked, so check the scope's state before repeating it.
 
 mcp is for an MCP client that starts it (ADR-0071): JSON-RPC 2.0 on
 stdin and stdout, one message a line, and nothing else on stdout. Its

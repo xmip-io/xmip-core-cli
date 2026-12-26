@@ -208,7 +208,10 @@ or Work Process takes no new work until it is resumed,
 and the command prints `OK.` where the node took it, `ASKED.` where it has
 not yet (both exit 0, `--toml` saying `outcome`), and `REFUSED.` on stderr
 with the node's reason (exit 1); a snapshot refuses both (ADR-0014,
-amendment 2026-12-09). Who paused is `--who`, else the user the command
+amendment 2026-12-09). `UNCERTAIN:` on stderr (exit 3) is neither: the pause
+or resume was sent and the node lost before it answered, so it may have been
+done. Xmip never sends it again; check the scope's state before repeating
+it. Who paused is `--who`, else the user the command
 runs as — `acted::who`, the rule `Suspend-XmipScope -Who` and the GUI
 follow. Over `--remote` no name crosses the wire: the node takes an act as
 the subject of the client certificate this side presented, only where its role
@@ -311,8 +314,10 @@ platform): the command as it begins (action the command's name, lower case
 always was — phase `Begin`, the arguments and options as properties — a
 web host's user and password are left out by the capability, as they are
 from every program's record), its end (`Finished`, with `exit`), a
-non-zero exit as a `Failure` with its exit code and what it said on stderr, a
-line that could not be obeyed as `refused`, and anything unhandled as
+non-zero exit as a `Failure` with its exit code and what it said on stderr,
+an act that may have been done (exit 3) as `Execute`, a warning whose
+`outcome` is `uncertain`, neither finished nor failed, a line that could
+not be obeyed as `refused`, and anything unhandled as
 `unhandled` before the process ends as it would have. Records go to
 `<AuditDirectory>/audit.toml`, `AuditDirectory` in `cli.toml`'s `[Xmip]`
 table resolved from beside the executable; unset, the capability decides —
@@ -416,13 +421,16 @@ one that moved since. One line follows for each object: `OK.` where its
 node took it, `ASKED.` where it was written to Xmip Storage and its node
 takes it as soon as it runs (ADR-0014, amendment 2026-11-13), `REFUSED:`
 on stderr where it was not — with the node's words, or `not asked:` and
-why for one the action does not apply to; under `--toml` one document, a
+why for one the action does not apply to, and `UNCERTAIN:` on stderr where
+it was sent and the node lost before it answered, so it may have been done
+and the object's state is checked before it is repeated; under `--toml` one document, a
 result for each — `node`, `target`, `type`, `action`, `applied`,
 `outcome` and `said`. Over a surface that declines every act, `--yes` is
 refused once, up front, in its words — `REFUSED:` and why on stderr, under
 `--toml` a document whose `refused` says it — and nothing is sent. The
-line exits 1 where any object was not taken or asked, where none was
-selected, or where the surface declines every act. The node audits each action as its
+line exits 3 where any object is uncertain, else 1 where any was not taken
+or asked, where none was selected, or where the surface declines every act.
+The node audits each action as its
 type and action: `subscription.pause`, `event.remove`, `message.replay`,
 `journey.resume`, `journey.dismiss`. A snapshot is never acted on, and
 each object is declined in words. `--who` names who acts, as for `pause`.

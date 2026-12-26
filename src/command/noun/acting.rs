@@ -12,10 +12,11 @@ use std::borrow::Cow;
 
 use action::preview::{self, Found, Preview};
 use action::{ActionId, Actionable};
-use operate::surface::acted::{ActOutcome, Acted};
+use operate::surface::acted::Acted;
 use operate::surface::{Asked, OperatorSurface};
 
 use crate::command::noun::count;
+use crate::command::outcome;
 use crate::json::Json;
 use crate::run::Writers;
 use crate::text_table;
@@ -60,7 +61,8 @@ pub fn on<T: Actionable>(
 
 /// The action `action` on `selected` over `surface`: previewed, and taken
 /// as `who` only where `yes`; as a document where `json`. Exit 0 for a
-/// preview; else 1 where any object was not taken or asked.
+/// preview; else 3 where any object is uncertain, else 1 where any was not
+/// taken or asked.
 pub fn over(
     surface: &dyn OperatorSurface,
     action: ActionId,
@@ -211,10 +213,6 @@ fn taken(
             Err(why) => Acted::declined(format!("not asked: {why}")),
         })
         .collect();
-    let refused = results
-        .iter()
-        .any(|acted| acted.outcome == ActOutcome::Refused);
-
     if json {
         crate::say(
             to.output,
@@ -226,14 +224,10 @@ fn taken(
                 "{} '{}' on {}: {}",
                 seen.of.name, one.target, one.node, acted.said
             ));
-            if acted.outcome == ActOutcome::Refused {
-                crate::say(to.error, &line);
-            } else {
-                crate::say(to.output, &line);
-            }
+            crate::say(outcome::stream(acted.outcome, to), &line);
         }
     }
-    i32::from(refused)
+    outcome::exit(results.iter().map(|acted| acted.outcome))
 }
 
 /// What came of the action, one result per object, as one document.

@@ -12,6 +12,7 @@ pub mod integration;
 pub mod json_selection;
 pub mod measure;
 pub mod noun;
+pub mod outcome;
 pub mod probe;
 pub mod report;
 pub mod scope;

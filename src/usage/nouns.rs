@@ -142,8 +142,10 @@ confirmation asks, then each object, whether the action applies to it
 and why not, and exits 0. With --yes it is taken on those it applies
 to, each node asked once and each object carrying the state it was
 listed in, so its node refuses one that moved since; the node applies
-it and audits it. One line follows for each object, OK., ASKED. or
-REFUSED: and the node's words — under --toml one document, a result
-for each — and the line exits 1 where any was not taken. A snapshot is
+it and audits it. One line follows for each object, OK., ASKED.,
+REFUSED: or UNCERTAIN: and the node's words — under --toml one
+document, a result for each — and the line exits 1 where any was not
+taken, 3 where any is uncertain: the node was lost after it was asked,
+so check the object's state before repeating it. A snapshot is
 never acted on: over one, --yes is REFUSED once, in its words, and
 nothing is sent."#;

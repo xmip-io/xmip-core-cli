@@ -58,6 +58,59 @@ fn a_failed_command_lands_as_a_failure_record_with_its_exit_code() {
 }
 
 #[test]
+fn an_act_that_may_have_been_done_is_recorded_as_uncertain_and_not_as_failed() {
+    let directory = scratch();
+    let audit = audit(&directory);
+    let scope = configure::fixture::test_cluster().node_scope(0);
+    let invocation = line(&["pause", &scope, "--who", "alice"]);
+
+    command_audit::ended(&audit, &invocation, 3, "UNCERTAIN: the line dropped.\n");
+    command_audit::ended(&audit, &invocation, 3, "");
+    let text = records(&directory);
+
+    assert!(!text.contains("phase = \"Failure\""), "{text}");
+    assert!(text.contains("phase = \"Execute\""), "{text}");
+    assert!(text.contains("severity = \"Warning\""), "{text}");
+    assert!(text.contains("\"outcome\" = \"uncertain\""), "{text}");
+    assert!(
+        text.contains("message = \"UNCERTAIN: the line dropped.\""),
+        "{text}"
+    );
+    assert!(text.contains("check the state of its object"), "{text}");
+}
+
+#[test]
+fn an_integration_line_is_recorded_with_its_files_and_never_what_they_hold() {
+    let directory = scratch();
+    let kept = |name: &str| directory.join(name).display().to_string();
+    let said = |action: &str, second: &str| {
+        let words = [
+            "integration",
+            action,
+            &kept("site.xmip"),
+            second,
+            &kept("out.toml"),
+        ];
+        command_audit::properties(&line(&words))
+    };
+    std::fs::write(directory.join("package.toml"), "held = \"not told\"").expect("written");
+
+    let imported = said("import", &kept("package.toml"));
+    assert_eq!(imported["argument"], "import");
+    assert_eq!(imported["cluster"], kept("site.xmip"));
+    assert_eq!(imported["package"], kept("package.toml"));
+    assert_eq!(imported["output"], kept("out.toml"));
+    assert!(!format!("{imported:?}").contains("not told"));
+
+    let exported = said("export", "Order to cash");
+    assert_eq!(exported["cluster"], kept("site.xmip"));
+    assert_eq!(exported["name"], "Order to cash");
+    assert_eq!(exported["output"], kept("out.toml"));
+    let filled = said("preprocess", &kept("values.toml"));
+    assert_eq!(filled["values"], kept("values.toml"));
+}
+
+#[test]
 fn a_command_that_exits_zero_is_finished() {
     let directory = scratch();
 
