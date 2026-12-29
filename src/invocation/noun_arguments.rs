@@ -1,21 +1,32 @@
 //! What the lists of objects a node publishes share on the line:
 //! `event-subscriptions`, `subscriptions`, `dead-messages` and `message`, a
-//! Work Process's `instances`, and a node's `secret`. The action — `--act
+//! Work Process's `instances`, a node's `secret` and the debugger's `debug`. The action — `--act
 //! <action>`, its word looked up on the type of the objects the list holds
 //! (`xmip-core-action`; ADR-0052, amendment 2026-12-09: an action belongs to
 //! the type of an object, never to a list) — previewed, and taken with
-//! `--yes`; `--set`, a secret's; each list's own selector, `--id`,
+//! `--yes`; `--set`, a secret's or a breakpoint's; each list's own selector, `--id`,
 //! `--name`, `--message`, or `--instance` and `--kind`; and which of
 //! audit's words each takes.
 
 use std::borrow::Cow;
 
 use action::ActionId;
-use action::{Action, Actionable, ObjectType};
+use action::{Action, Actionable, BREAKPOINT, DEBUGGER, JOURNEY, ObjectType};
 use observe::{DeadMessage, EventSubscription, FailedMessage, Subscription};
 
 use crate::command::Command;
 use crate::invocation::Refused;
+
+/// What a noun's list asks, in the words every surface uses: the pattern,
+/// where, which one, and in what order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NounAsk {
+    pub pattern: Option<String>,
+    pub location: Option<String>,
+    pub sort: Option<String>,
+    pub order: Option<String>,
+    pub selectors: Selectors,
+}
 
 /// The option that names an action, its word after it.
 pub const ACT: &str = "--act";
@@ -27,8 +38,8 @@ pub const YES: &str = "--yes";
 pub const SET: &str = "--set";
 
 /// Where `--act` applies, as a refusal names them.
-const LISTS: &str = "'event-subscriptions', 'subscriptions', 'dead-messages', 'message' and \
-                     'instances'";
+const LISTS: &str = "'event-subscriptions', 'subscriptions', 'dead-messages', 'message', \
+                     'instances' and 'debug'";
 
 /// The query options every noun shares with `audit`.
 pub const SHARED: [&str; 3] = ["--location", "--sort", "--order"];
@@ -36,7 +47,7 @@ pub const SHARED: [&str; 3] = ["--location", "--sort", "--order"];
 /// What a failed Message's list takes of audit's options.
 pub const MESSAGE_SHARED: [&str; 3] = ["--location", "--offset", "--limit"];
 
-/// What `secret` takes of audit's options.
+/// What `secret` and `debug` take of audit's options.
 pub const SECRET_SHARED: [&str; 1] = ["--location"];
 
 /// What `database` takes of audit's options.
@@ -163,35 +174,44 @@ pub fn take_act<'a>(
     Some(Ok(()))
 }
 
-/// The type of the objects `command` lists, where it lists objects an
+/// What `debug` acts on.
+static DEBUGGED: [&ObjectType; 3] = [&JOURNEY, &DEBUGGER, &BREAKPOINT];
+
+/// The types of the objects `command` lists, where it lists objects an
 /// action is taken on: each list's own, by the trait its objects implement
 /// (`action::Actionable`). An Instance has no action of its own: what
 /// `instances` acts on are the Journeys of the Messages that failed in its
 /// Work Process's queue, as `message` does.
 #[must_use]
-pub fn listed_type(command: Command) -> Option<&'static ObjectType> {
+pub fn listed_types(command: Command) -> &'static [&'static ObjectType] {
     match command {
-        Command::DeadMessages => Some(<DeadMessage as Actionable>::TYPE),
-        Command::Subscriptions => Some(<Subscription as Actionable>::TYPE),
-        Command::EventSubscriptions => Some(<EventSubscription as Actionable>::TYPE),
-        Command::Message | Command::Instances => Some(<FailedMessage as Actionable>::TYPE),
-        _ => None,
+        Command::DeadMessages => &[<DeadMessage as Actionable>::TYPE],
+        Command::Subscriptions => &[<Subscription as Actionable>::TYPE],
+        Command::EventSubscriptions => &[<EventSubscription as Actionable>::TYPE],
+        Command::Message | Command::Instances => &[<FailedMessage as Actionable>::TYPE],
+        Command::Debug => &DEBUGGED,
+        _ => &[],
     }
 }
 
-/// The action `--act` names on the type `command` lists, by its typed
+/// The action `--act` names on a type `command` lists, by its typed
 /// identifier.
 ///
 /// # Errors
 ///
 /// An action its type does not declare, refused naming the type's actions.
 pub fn action(command: Command, word: Option<&str>) -> Result<Option<ActionId>, Refused> {
-    let (Some(word), Some(of)) = (word, listed_type(command)) else {
+    let Some(word) = word else {
         return Ok(None);
     };
-    of.action(word)
-        .map(|action| Some(action.id))
-        .map_err(Refused::from)
+    let mut refused = Vec::new();
+    for of in listed_types(command) {
+        match of.action(word) {
+            Ok(action) => return Ok(Some(action.id)),
+            Err(why) => refused.push(why),
+        }
+    }
+    Err(Refused::from(refused.join("\n")))
 }
 
 /// Why a Journey named to `message` with no action cannot be obeyed: it is
@@ -214,7 +234,7 @@ pub fn unacted(command: Command, named: bool, act: Option<ActionId>) -> Option<R
 pub fn foreign(command: Command, audit_options: &[&str]) -> Option<Refused> {
     let takes = |option: &str| match command {
         Command::Message => MESSAGE_SHARED.contains(&option),
-        Command::Secret => SECRET_SHARED.contains(&option),
+        Command::Secret | Command::Debug => SECRET_SHARED.contains(&option),
         Command::Database => DATABASE_SHARED.contains(&option),
         Command::EventSubscriptions
         | Command::Subscriptions
@@ -234,12 +254,18 @@ pub fn foreign(command: Command, audit_options: &[&str]) -> Option<Refused> {
 /// line's problem; `certificate`'s are its own to judge.
 #[must_use]
 pub fn stray(command: Command, noun_options: &[&str]) -> Option<Refused> {
-    use crate::invocation::{certificate_arguments, report_arguments, secret_arguments};
+    use crate::invocation::{
+        certificate_arguments, debug_arguments, process_arguments, report_arguments,
+        secret_arguments,
+    };
 
     for &option in noun_options
         .iter()
         .filter(|option| !certificate_arguments::OPTIONS.contains(*option))
     {
+        if let Some(refused) = debug_arguments::stray(command, option) {
+            return Some(refused);
+        }
         let owner = if option == ID {
             (command != Command::EventSubscriptions).then_some("'event-subscriptions'")
         } else if option == NAME {
@@ -256,6 +282,8 @@ pub fn stray(command: Command, noun_options: &[&str]) -> Option<Refused> {
             (command != Command::Secret).then_some("'secret'")
         } else if report_arguments::OPTIONS.contains(&option) {
             (command != Command::Report).then_some("'report'")
+        } else if process_arguments::OPTIONS.contains(&option) {
+            (command != Command::Process).then_some("'process'")
         } else {
             (!command.is_noun()).then_some(LISTS)
         };
@@ -270,10 +298,10 @@ pub fn stray(command: Command, noun_options: &[&str]) -> Option<Refused> {
 
 /// Why what `acting` asks does not apply to `command`: `--act` and `--yes`
 /// to a list of objects alone, `--yes` with `--act` alone, `--set` to
-/// `secret` alone.
+/// `secret` and `debug` alone.
 #[must_use]
 pub fn misplaced(command: Command, acting: &Acting<'_>) -> Option<Refused> {
-    if acting.act.is_some() && listed_type(command).is_none() {
+    if acting.act.is_some() && listed_types(command).is_empty() {
         return Some(Refused::Applies {
             option: Cow::Borrowed(ACT),
             to: LISTS,
@@ -284,10 +312,12 @@ pub fn misplaced(command: Command, acting: &Acting<'_>) -> Option<Refused> {
             "--yes takes the action --act names; name one.",
         ));
     }
-    (acting.set && command != Command::Secret).then_some(Refused::Applies {
-        option: Cow::Borrowed(SET),
-        to: "'secret'",
-    })
+    (acting.set && !matches!(command, Command::Secret | Command::Debug)).then_some(
+        Refused::Applies {
+            option: Cow::Borrowed(SET),
+            to: "'secret' and 'debug'",
+        },
+    )
 }
 
 // An option as the line typed it, which only applies to `owner`.

@@ -19,6 +19,8 @@ A Subscription's actions, for --act:
                             counted, not picked up; a pause survives a
                             restart of the node
   resume                    pick up what it held, oldest first
+  debug                     set a breakpoint on it, the debugger active
+                            ('xmip debug')
 
   xmip subscriptions --location xmip:///CL1/node/WP1
   xmip subscriptions --location xmip:///CL1/node/WP1 --name edi --act pause
@@ -93,6 +95,46 @@ the line: it is read from --file, or from standard input.
 
   xmip secret
   xmip secret partner-x --set --kind key --file partner-x.key
+
+debug shows the cluster's debugger: whether it is active, each Journey
+paused at a breakpoint, one line each, and each breakpoint. A Journey
+that reaches one pauses before its Subscription's destination takes it,
+its place kept, those behind it in its sequence waiting and every other
+passing; any node of the cluster shows them all, resumes them and keeps
+them when another stops. The debugger is off until it is activated, and
+off again once every node of the cluster stopped.
+
+  --wait                    wait for the next Journey to pause, and show it;
+                            Ctrl+C ends the wait within 25 seconds
+  --section <n>             with <journey>: which Section's content, 0 the
+                            first
+  --page <n>                with <journey>: which page of it, 0 the first
+  --set                     set a breakpoint on the Subscription named:
+                            <cluster>/subscription/<name> on every node,
+                            <cluster>/node/<node>/subscription/<name> on
+                            one
+  --expression <text>       with --set: pause only a Message whose
+                            properties it holds for
+  --from-hit <n>            with --set: pause from the n-th that reaches it
+  --journey <id>            with --set: pause that Journey alone
+  --all                     with --set: pause every Journey that reaches
+                            it; else one at a time
+
+<journey> opens one, with what its Message carries, so it is a
+Developer's; the rest is an Operator's, and the list anyone's who reads.
+The actions, for --act:
+
+  activate                  let Journeys pause
+  deactivate                let none pause; every paused one goes on, the
+                            breakpoints stay
+  resume                    every paused Journey, or <journey> alone
+  remove                    every breakpoint, or the one of the identifier
+                            named; a Journey paused there stays so
+
+  xmip debug --act activate --yes
+  xmip debug xmip:///CL1/subscription/edi --set --expression "amount > 100"
+  xmip debug --wait --toml
+  xmip debug <journey> --act resume --yes
 
 message lists the Messages that failed and acts on their Journeys
 (runtime-model.md section 13): a Message travels to one Send Port on

@@ -7,17 +7,21 @@
 // `expect` would go unfulfilled in a crate that uses every part.
 #![allow(dead_code, reason = "each test file uses its own part of the fake")]
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use action::ActionId;
 use observe::{Count, Counted, DeadMessage, EventSubscription, Health, HealthRecord};
 use observe::{Subscription, WorkProcessInstances};
+use operate::Refusal;
 use operate::surface::acted::{ActOutcome, Acted, ScopeAction, ScopeOperation, SecretOperation};
 use operate::surface::failed_message_list::FailedMessageList;
 use operate::surface::run_header::RunHeader;
 use operate::surface::scope_tree;
 use operate::surface::{Asked, OperatorSurface, SurfaceChange, stopped};
+use runtime::plane::DebuggerAsk;
+use serde_json::Value;
 use xcore::lock::Locked;
 use xcore::wake::Revision;
 use xmip_core_cli::invocation::Invocation;
@@ -56,6 +60,10 @@ pub(crate) struct FakeSurface {
     /// Told each read, its count, before the records are read: a test
     /// changes them, or stops a follow, there.
     pub on_read: Option<OnRead>,
+    /// What the debugger answers, call by call; refused once none is left.
+    pub debugger: Mutex<VecDeque<Value>>,
+    /// Each call on the debugger, in order.
+    pub debugged: Mutex<Vec<(DebuggerAsk, Value)>>,
 }
 
 impl FakeSurface {
@@ -75,6 +83,8 @@ impl FakeSurface {
             asked: Mutex::new(Vec::new()),
             declines: None,
             on_read: None,
+            debugger: Mutex::default(),
+            debugged: Mutex::default(),
         }
     }
 }
@@ -206,6 +216,12 @@ impl OperatorSurface for FakeSurface {
             },
         };
         SecretOperation::of(node, name, &acted)
+    }
+
+    fn debugger(&self, ask: DebuggerAsk, asked: &Value) -> Result<Value, Refusal> {
+        self.debugged.locked().push((ask, asked.clone()));
+        let answer = self.debugger.locked().pop_front();
+        answer.ok_or_else(|| Refusal::Unsupported(format!("{SOURCE} has no debugger")))
     }
 
     fn declines(&self) -> Option<String> {

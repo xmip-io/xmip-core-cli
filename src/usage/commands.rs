@@ -1,5 +1,5 @@
 /// Every command and option, how a scope is written, and the commands that
-/// make and read: audit, certificate and database.
+/// make and read: audit, certificate, database and process.
 pub(crate) const USAGE: &str = r#"xmip — the Xmip command line
 
   xmip abi                  the two boundaries this build speaks
@@ -26,6 +26,11 @@ pub(crate) const USAGE: &str = r#"xmip — the Xmip command line
                             <bindings.toml>;
                             import <target.xmip> <package.toml>
                             <candidate.xmip> [bindings.toml [values.toml]]
+  xmip process <act> <design> [edit or module]
+                            a Work Process design viewed, edited, checked
+                            or compiled to the unit a node loads; <act> is
+                            one of view <design>; edit <design> <edit>;
+                            check <design>; compile <design> <module>
   xmip validate <toml>      check a node configuration without starting it
   xmip certificate [file]
                             a person's key and request (--operator) or
@@ -64,6 +69,11 @@ pub(crate) const USAGE: &str = r#"xmip — the Xmip command line
                             resume or dismiss the Journeys that failed
   xmip secret [name]        the secrets a node keeps, never a value; with
                             --set, set one through the node
+  xmip debug [journey]      the debugger: the Journeys paused at its
+                            breakpoints, one line each, or one opened;
+                            with --set, a breakpoint set on the
+                            Subscription named; --act activate,
+                            deactivate, resume or remove
   xmip report [name]        every Report, quick or taking longer; with
                             --configuration, opened on a configuration;
                             with --publication, what it counts attempts from
@@ -80,11 +90,11 @@ pub(crate) const USAGE: &str = r#"xmip — the Xmip command line
                             or the folder XMIP_RUNTIME_DIRECTORY names
   --snapshot <path>         a published snapshot to read, instead of the document's
   --act <action>            with subscriptions, event-subscriptions,
-                            dead-messages, message or instances: an
-                            action of the type they list, on every one
+                            dead-messages, message, instances or
+                            debug: an action of the type they list, on every one
                             the query selects; previewed, nothing taken
   --yes                     with --act: take it, on those it applies to
-  --who <name>              with pause, --act or secret's --set: who
+  --who <name>              with pause, --act or --set: who
                             acts, instead of the current user; over
                             --remote the node takes the act as your
                             certificate's subject, over --local as the
@@ -285,4 +295,28 @@ owner, as deploy/database/<server>/README.md says.
                             missing; printed unless said. Nothing is
                             overwritten.
 
-  xmip database postgresql --from 1 --out upgrade"#;
+  xmip database postgresql --from 1 --out upgrade
+
+process works on a Work Process design's file (ADR-0066), reached by no
+node: view writes the design as a designer draws it, its steps, flows
+and problems, as JSON, or TOML with --toml; edit makes one edit, JSON in
+the design format's own shape, and writes the file whole, the rest of it
+as it was; check says each problem at the step it names, and exits 1
+where there is one; compile writes the Work Process unit in a folder of
+its crate's name, over what an earlier compile wrote there: Cargo.toml,
+src/lib.rs, and module.toml, its [[modules]] entry for cluster.xmip.
+
+  --format <word>           the format the design is read by: bpmn, BPMN
+                            2.0, unless said
+  --path <folder>           look for the format among the module
+                            libraries in the folder too, after BPMN
+                            2.0, which xmip holds itself; their code is
+                            run, so name a folder you trust
+  --version <a.b.c>         with compile, the module's version; 0.1.0
+                            unless said
+  --out <folder>            with compile, where the unit's folder is
+                            written; beside the design unless said
+
+  xmip process check orders.bpmn
+  xmip process edit orders.bpmn '{"edit":"rename","id":"S","name":"Order in"}'
+  xmip process compile orders.bpmn orders-flow --version 1.0.0"#;

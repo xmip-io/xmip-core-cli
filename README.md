@@ -47,6 +47,11 @@ xmip show <scope>         one scope: its mood and what it means, its worst
                           node what it is for
 xmip pause <scope>        pause everything at and beneath a scope
 xmip resume <scope>       resume everything at and beneath a scope
+xmip process <act> <design> [edit or module]
+                          a Work Process design viewed, edited, checked
+                          or compiled to the unit a node loads; <act> is
+                          one of view <design>; edit <design> <edit>;
+                          check <design>; compile <design> <module>
 xmip validate <toml>      check a node configuration without starting it
 xmip certificate [file]
                           a person's key and request (--operator) or its signing
@@ -80,6 +85,10 @@ xmip instances [work-process]
                           --act resume or dismiss the Journeys that failed
 xmip secret [name]        the secrets a node keeps, never a value; with --set,
                           set one through the node
+xmip debug [journey]      the debugger: the Journeys paused at its breakpoints,
+                          one line each, or one opened; with --set, a
+                          breakpoint set on the Subscription named; --act
+                          activate, deactivate, resume or remove
 xmip report [name]        every Report, quick or taking longer; with
                           --configuration, opened on a configuration;
                           with --publication, what it counts attempts from
@@ -99,7 +108,7 @@ xmip help                 this text
                           message or instances: an action of the type they list, on
                           every one the query selects; previewed, nothing taken
 --yes                     with --act: take it, on those it applies to
---who <name>              with pause, --act or secret's --set: who acts, instead of
+--who <name>              with pause, --act or --set: who acts, instead of
                           the current user; over --remote the node takes the act as
                           your certificate's subject, over --local as the user you
                           run as
@@ -693,6 +702,23 @@ taken by the node that sends the Port, audited there as `journey.resume` or
 longer Failed, or a node that does not send its Port, is REFUSED in the
 node's words.
 
+## The debugger
+
+```text
+xmip debug --act activate --yes --location <node scope>
+xmip debug <cluster>/subscription/<name> --set --expression "<Expression>"
+xmip debug [--wait] --toml
+xmip debug <journey> [--section <n>] [--page <n>]
+xmip debug [<journey>] --act resume --yes
+```
+
+A Journey that reaches a breakpoint pauses before its Subscription's
+destination takes it, and `debug` lists it on a line of its own until it is
+resumed, whichever node it paused on. `--wait` answers with the next one to
+pause. A Journey opened shows what its Message carries, one page of one
+Section's content at a time, and needs the role Developer; setting a
+breakpoint and every action need Operator. `xmip help` says each option.
+
 ## A secret
 
 A Location names the proof it presents to the party it connects to with
@@ -927,6 +953,18 @@ example, is the first of the seven conformance rules in section 11 of
 `doc/specification.md` in xmip-core-abi.
 
 Status: pre-alpha.
+
+## A Work Process design
+
+`xmip process view`, `edit`, `check` and `compile` work on a design's file
+(ADR-0066), and `xmip help` says each and its options. What they answer is
+the runtime's, `runtime::process_design`, the one `xmip_operate.h` section 31
+hands the designer in VS Code, so a design draws, edits and compiles alike in
+both. The command line links BPMN 2.0 and carries it to the runtime, which
+names no format; another is found among the module libraries in the folder
+`--path` names. `edit` replaces the design's file whole and nothing else in it
+changes; `compile` writes the unit's folder beside the design or under `--out`.
+The audit records the act and the files, never what is in them.
 
 ## Integration promotion
 

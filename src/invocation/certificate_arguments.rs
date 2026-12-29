@@ -2,7 +2,8 @@
 //! 2026-10-15 and 2026-10-22): a person's key and request, its signing, a
 //! node's certificate from the cluster's authority or across an air gap,
 //! and the authority set up, inspected, revoked from, exported and backed
-//! up. `--out` is `database`'s too, and `--node` `report`'s.
+//! up. `--out` is `database`'s and `process`'s too, `--format`
+//! `process`'s and `--node` `report`'s.
 
 use crate::command::Command;
 use crate::invocation::Refused;
@@ -116,7 +117,9 @@ pub fn take(
             "--publish" => Refused::from("--publish needs the address, http://host:port."),
             "--revoke" => Refused::from("--revoke needs the certificate's serial."),
             "--reason" => Refused::from("--reason needs a word: keyCompromise, superseded, ..."),
-            "--format" => Refused::from("--format needs pem, der or crl."),
+            "--format" => Refused::from(
+                "--format needs a word: pem, der or crl, or a Work Process design's format.",
+            ),
             _ => Refused::from(format!("{option} needs a path.")),
         }));
     };
@@ -152,17 +155,20 @@ pub fn take(
 #[must_use]
 pub fn refusal(command: Command, ask: Option<&CertificateAsk>, named: bool) -> Option<Refused> {
     if command != Command::Certificate {
-        // `database` takes `--out` alone of them, and `report` `--node`.
+        // `database` takes `--out` alone of them, `report` `--node`, and
+        // `process` `--out` and `--format`.
         let allowed = ask.is_none_or(|ask| {
             ask.given().all(|option| {
                 (command == Command::Database && option == "--out")
                     || (command == Command::Report && option == "--node")
+                    || (command == Command::Process && matches!(option, "--out" | "--format"))
             })
         });
 
         return (!allowed).then_some(Refused::from(
-            "The options of 'certificate' only apply to 'certificate', --out to 'certificate' \
-             and 'database', and --node to 'certificate' and 'report'.",
+            "The options of 'certificate' only apply to 'certificate', --out to 'certificate', \
+             'database' and 'process', --format to 'certificate' and 'process', and --node to \
+             'certificate' and 'report'.",
         ));
     }
 

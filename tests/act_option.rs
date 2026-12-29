@@ -265,7 +265,8 @@ fn an_action_the_type_does_not_declare_is_refused_naming_its_actions() {
     for (said, expected) in [
         (
             "subscriptions --act remove",
-            "REFUSED: 'remove' is no action of a Subscription; its actions are Pause, Resume",
+            "REFUSED: 'remove' is no action of a Subscription; its actions are Pause, \
+             Resume, Debug",
         ),
         (
             "event-subscriptions --act replay",

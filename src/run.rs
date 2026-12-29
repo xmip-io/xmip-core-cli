@@ -74,6 +74,7 @@ fn dispatch(invocation: &Invocation, open: Opener<'_>, to: &mut Writers<'_>) -> 
             command::scope::apply(surface, chosen, (action, who), json, to.output, to.error)
         }),
         Command::Integration => command::integration::run(invocation, to.output, to.error),
+        Command::Process => command::process::run(invocation, to.output, to.error),
         Command::Validate => {
             command::validate::run(&invocation.argument, json, to.output, to.error)
         }
@@ -89,7 +90,8 @@ fn dispatch(invocation: &Invocation, open: Opener<'_>, to: &mut Writers<'_>) -> 
         | Command::DeadMessages
         | Command::Message
         | Command::Instances
-        | Command::Secret => on(invocation, open, to, |surface, to| {
+        | Command::Secret
+        | Command::Debug => on(invocation, open, to, |surface, to| {
             command::noun::answer(surface, invocation, &who, to)
         }),
         Command::Help | Command::Mcp => usage::print(to.output),

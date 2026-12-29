@@ -54,6 +54,11 @@ serde_json = "1"
 # A moment as a date and a time of day (`codec::civil`), for the times a
 # document and a line say.
 codec = { workspace = true }
+# The Work Process design format `xmip process` links and carries to the
+# runtime, which names none (ADR-0066): BPMN 2.0, and the boundary it is
+# handed over by.
+process = { workspace = true }
+process-bpmn = { workspace = true }
 # A person's key and request made, and a node's key and certificate issued
 # by the cluster's authority (`xmip certificate`; ADR-0034, amendment
 # 2026-10-15).

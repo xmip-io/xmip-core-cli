@@ -3,7 +3,7 @@
 //! `subscriptions` (ADR-0013, amendment 2026-09-30), `dead-messages`
 //! (ADR-0052, amendment 2026-10-01), `message` (runtime-model.md section
 //! 13), `instances` (runtime-model.md section 22; ADR-0066, amendment
-//! 2026-11-25) and `secret` (ADR-0019, amendment 2026-10-29). Each lists what the
+//! 2026-11-25), `secret` (ADR-0019, amendment 2026-10-29) and `debug`. Each lists what the
 //! line's query selects, or previews the action `--act` names on what it
 //! selects and, with `--yes`, takes it (ADR-0052, amendment 2026-12-09,
 //! [`acting`]); what they share — a refused query, an age — is said here
@@ -11,6 +11,7 @@
 
 pub mod acting;
 pub mod dead_message;
+pub mod debug;
 pub mod event_subscription;
 pub mod instance;
 pub mod message;
@@ -24,6 +25,7 @@ use operate::surface::OperatorSurface;
 use xcore::Clock;
 
 use crate::command::Command;
+use crate::invocation::debug_arguments::DebugAsk;
 use crate::invocation::{Invocation, NounAsk};
 use crate::run::Writers;
 
@@ -69,6 +71,12 @@ pub fn answer(
             ),
             None => message::list(surface, location, page, json, to),
         },
+        Command::Debug => {
+            let unasked = DebugAsk::default();
+            let asked = invocation.debug.as_ref().unwrap_or(&unasked);
+            let at = (location.unwrap_or_default(), invocation.argument.as_str());
+            debug::over(surface, at, asked, act, how, to)
+        }
         _ => match invocation.secret.as_ref().filter(|asked| asked.set) {
             Some(asked) => secret::set(
                 surface,

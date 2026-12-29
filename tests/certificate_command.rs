@@ -115,8 +115,9 @@ fn the_line_names_one_act_and_its_options_apply_to_no_other_command() {
     assert!(refused(&["certificate", "--out"]).contains("needs a path"));
     assert_eq!(
         refused(&["validate", "node.xmip", "--operator", PERSON]),
-        "The options of 'certificate' only apply to 'certificate', --out to 'certificate' and \
-         'database', and --node to 'certificate' and 'report'."
+        "The options of 'certificate' only apply to 'certificate', --out to 'certificate', 'database' \
+         and 'process', --format to 'certificate' and 'process', and --node to 'certificate' and \
+         'report'."
     );
 
     let issuing = parse(&[

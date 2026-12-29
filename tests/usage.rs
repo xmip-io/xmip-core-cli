@@ -84,7 +84,7 @@ fn no_option_names_a_runtime_library_the_executable_links() {
 fn the_help_says_every_action_of_the_type_each_list_holds_and_no_old_option() {
     // ADR-0052, amendment 2026-12-09: --act names an action of the type.
     use xmip_core_cli::command::Command;
-    use xmip_core_cli::invocation::noun_arguments::listed_type;
+    use xmip_core_cli::invocation::noun_arguments::listed_types;
 
     let text = usage::text();
     for command in [
@@ -94,7 +94,9 @@ fn the_help_says_every_action_of_the_type_each_list_holds_and_no_old_option() {
         Command::Message,
         Command::Instances,
     ] {
-        let of = listed_type(command).expect("a list of objects");
+        let [of] = listed_types(command) else {
+            panic!("{} lists one type", command.word());
+        };
         for action in of.actions {
             let line = format!("\n  {}  ", action.word());
             assert!(text.contains(&line), "{}: {}", of.name, action.name);

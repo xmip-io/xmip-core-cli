@@ -14,6 +14,7 @@ pub mod measure;
 pub mod noun;
 pub mod outcome;
 pub mod probe;
+pub mod process;
 pub mod report;
 pub mod scope;
 pub mod status;
@@ -49,6 +50,8 @@ pub enum Command {
     Validate,
     /// Offline export and staged import of Integration designs.
     Integration,
+    /// A Work Process design viewed, edited, checked and compiled (ADR-0066).
+    Process,
     /// A person's or a node's certificate, and the cluster's authority
     /// (ADR-0034, amendments 2026-10-15 and 2026-10-22).
     Certificate,
@@ -76,6 +79,9 @@ pub enum Command {
     /// The secrets a node keeps, never a value, and Set on one (ADR-0019,
     /// amendment 2026-10-29).
     Secret,
+    /// The debugger: the Journeys paused at its breakpoints, one of them
+    /// opened, a breakpoint set, and `--act` on each.
+    Debug,
     /// Every Report, and one opened (ADR-0072, amendment 2026-11-10).
     Report,
     /// A Model Context Protocol server over standard input and output
@@ -86,7 +92,7 @@ pub enum Command {
 impl Command {
     /// Every command's word, its command, and the fewest and most
     /// arguments it takes.
-    pub const KNOWN: [(&'static str, Self, usize, usize); 23] = [
+    pub const KNOWN: [(&'static str, Self, usize, usize); 25] = [
         ("help", Self::Help, 0, 0),
         ("abi", Self::Abi, 0, 0),
         ("status", Self::Status, 1, 1),
@@ -99,6 +105,7 @@ impl Command {
         ("resume", Self::Resume, 1, 1),
         ("validate", Self::Validate, 1, 1),
         ("integration", Self::Integration, 4, 6),
+        ("process", Self::Process, 2, 3),
         ("certificate", Self::Certificate, 0, 1),
         ("database", Self::Database, 1, 1),
         ("audit", Self::Audit, 0, 1),
@@ -108,6 +115,7 @@ impl Command {
         ("message", Self::Message, 0, 1),
         ("instances", Self::Instances, 0, 1),
         ("secret", Self::Secret, 0, 1),
+        ("debug", Self::Debug, 0, 1),
         ("report", Self::Report, 0, 1),
         ("mcp", Self::Mcp, 0, 0),
     ];
@@ -132,7 +140,7 @@ impl Command {
     }
 
     /// Whether it lists one of the nouns a node publishes for an operator
-    /// to act on, or a node's secrets.
+    /// to act on, a node's secrets or the debugger.
     #[must_use]
     pub const fn is_noun(self) -> bool {
         matches!(
@@ -143,6 +151,7 @@ impl Command {
                 | Self::Message
                 | Self::Instances
                 | Self::Secret
+                | Self::Debug
         )
     }
 }

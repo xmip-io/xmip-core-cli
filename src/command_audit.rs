@@ -22,6 +22,7 @@ use xcore::{ExecutionPhase, Severity};
 use crate::command::{self, Command, outcome};
 use crate::invocation::Invocation;
 use crate::invocation::audit_arguments::AuditAsk;
+use crate::invocation::process_arguments::Act;
 use crate::surface_open;
 use crate::system::user;
 
@@ -106,7 +107,17 @@ pub fn properties(invocation: &Invocation) -> BTreeMap<String, String> {
         stated("name", Some(&secret.name));
         stated("kind", secret.kind.as_deref());
     }
+    if let Some(debug) = &invocation.debug {
+        stated("set", debug.set.then_some("yes"));
+        stated("expression", debug.expression.as_deref());
+        stated("journey", debug.journey.as_deref());
+        stated("all", debug.all.then_some("yes"));
+        stated("wait", debug.wait.then_some("yes"));
+    }
 
+    for (key, value) in process(invocation) {
+        said.insert(key.to_string(), value);
+    }
     for (key, value) in integration(invocation) {
         said.insert(key.to_string(), value);
     }
@@ -116,6 +127,23 @@ pub fn properties(invocation: &Invocation) -> BTreeMap<String, String> {
         }
     }
 
+    said
+}
+
+// What a process line reads and writes: the design, the folders it names and
+// the module compiled, never an edit's words nor what a file holds.
+fn process(invocation: &Invocation) -> Vec<(&'static str, String)> {
+    let Some(asked) = &invocation.process else {
+        return Vec::new();
+    };
+    let full = |path: &str| command::full(path).display().to_string();
+    let mut said = vec![("design", full(&asked.design))];
+    said.extend(asked.format.clone().map(|format| ("format", format)));
+    said.extend(asked.path.as_deref().map(|path| ("path", full(path))));
+    if let Act::Compile { module, out, .. } = &asked.act {
+        said.push(("module", module.clone()));
+        said.extend(out.as_deref().map(|out| ("out", full(out))));
+    }
     said
 }
 

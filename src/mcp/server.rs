@@ -309,6 +309,10 @@ fn acts(invocation: &Invocation) -> bool {
         || invocation.follow
         || invocation.act.is_some()
         || invocation.secret.as_ref().is_some_and(|ask| ask.set)
+        || invocation
+            .debug
+            .as_ref()
+            .is_some_and(|ask| ask.set || ask.wait)
 }
 
 // The scope a line asks at: its argument where that is a Xmip URI, else

@@ -139,7 +139,7 @@ fn remove_is_refused_naming_the_actions_a_subscription_declares() {
 
     assert_eq!(
         problem,
-        "REFUSED: 'remove' is no action of a Subscription; its actions are Pause, Resume"
+        "REFUSED: 'remove' is no action of a Subscription; its actions are Pause, Resume, Debug"
     );
 }
 
