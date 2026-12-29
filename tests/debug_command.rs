@@ -156,7 +156,7 @@ fn one_journey_is_opened_and_what_a_terminal_would_obey_is_never_written() {
             "paused": state(1, &[1])["paused"][0],
             "context": [{ "name": "party", "value": "alice" }],
             "properties": [],
-            "sections": [{ "name": "body", "media_type": "text/plain", "length": 5 }],
+            "sections": [{ "name": "body", "media_type": codec::mime::PLAIN_TEXT, "length": 5 }],
             "content": {
                 "section": 0, "page": 2, "pages": 3,
                 "base64": codec::base64::encode(content),

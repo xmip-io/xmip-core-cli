@@ -16,7 +16,7 @@ use crate::mcp::server::McpServer;
 use crate::mcp::{RESOURCE_NOT_FOUND, error, result};
 
 /// What every resource is.
-const JSON: &str = "application/json";
+const JSON: &str = codec::mime::JSON;
 
 /// `resources/list`: every scope the session's surface publishes.
 #[must_use]
