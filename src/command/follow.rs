@@ -11,6 +11,35 @@ use operate::surface::OperatorSurface;
 use operate::surface::scope_selection::ScopeSelection;
 use xcore::wake::Revision;
 
+use crate::invocation::Invocation;
+use crate::run::Writers;
+
+/// Read once and render what is chosen, structured where the line asks it.
+pub type Once = fn(
+    &dyn OperatorSurface,
+    &ScopeSelection,
+    bool,
+    output: &mut dyn Write,
+    error: &mut dyn Write,
+) -> i32;
+
+/// What the line asks: a follow, each answer `document`'s, or `once`'s one.
+pub fn or_once(
+    surface: &dyn OperatorSurface,
+    chosen: &ScopeSelection,
+    invocation: &Invocation,
+    document: &dyn Fn(&dyn OperatorSurface, &ScopeSelection) -> String,
+    once: Once,
+    to: &mut Writers<'_>,
+) -> i32 {
+    if invocation.follow {
+        run(surface, chosen, document, to.output, to.stop)
+    } else {
+        let structured = invocation.format.structured();
+        once(surface, chosen, structured, to.output, to.error)
+    }
+}
+
 /// Follow `chosen` on `surface`, each answer `document`'s, until `stop`
 /// is raised: exit 0.
 pub fn run(

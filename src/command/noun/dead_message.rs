@@ -88,24 +88,13 @@ pub fn document(source: &str, chosen: &[DeadMessage]) -> String {
                     json.number("sequence", entry.sequence);
                     json.string("location", &entry.location);
                     json.moment("received", &time::document(entry.received_unix_nanos));
-                    pairs(json, "validation", &entry.validation);
-                    pairs(json, "promoted", &entry.promoted);
-                    pairs(json, "declines", &entry.declines);
+                    json.pairs("validation", &entry.validation);
+                    json.pairs("promoted", &entry.promoted);
+                    json.pairs("declines", &entry.declines);
                 });
             }
         });
     })
-}
-
-fn pairs(json: &mut Json, name: &str, pairs: &[[String; 2]]) {
-    json.array(name, |json| {
-        for [key, value] in pairs {
-            json.object_value(|json| {
-                json.string("name", key);
-                json.string("value", value);
-            });
-        }
-    });
 }
 
 fn listed(

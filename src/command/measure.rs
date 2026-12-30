@@ -37,17 +37,7 @@ pub fn over(
     invocation: &Invocation,
     to: &mut Writers<'_>,
 ) -> i32 {
-    if invocation.follow {
-        follow::run(surface, chosen, &answer, to.output, to.stop)
-    } else {
-        selected(
-            surface,
-            chosen,
-            invocation.format.structured(),
-            to.output,
-            to.error,
-        )
-    }
+    follow::or_once(surface, chosen, invocation, &answer, selected, to)
 }
 
 /// Read once and render what the argument selected. A wildcard says one

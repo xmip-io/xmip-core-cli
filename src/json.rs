@@ -133,6 +133,18 @@ impl Json {
         self.inside('[', ']', body);
     }
 
+    /// `pairs` as the array `name` of objects, each a name and a value.
+    pub fn pairs(&mut self, name: &str, pairs: &[[String; 2]]) {
+        self.array(name, |json| {
+            for [key, value] in pairs {
+                json.object_value(|json| {
+                    json.string("name", key);
+                    json.string("value", value);
+                });
+            }
+        });
+    }
+
     /// `{`, the members `body` writes, `}`, as a value of an array.
     pub fn object_value(&mut self, body: impl FnOnce(&mut Self)) {
         self.next();

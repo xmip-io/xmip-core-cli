@@ -89,11 +89,11 @@ pub(super) fn instance(
         Some(due) => json.moment("until", &time::document(due)),
         None => json.null("until"),
     }
-    pairs_of(json, "correlations", &one.correlations);
+    json.pairs("correlations", &one.correlations);
     json.string("code", &one.code);
     json.string("reason", &one.reason);
     json.string("failed_by", &one.failed_by);
-    pairs_of(json, "values", &one.values);
+    json.pairs("values", &one.values);
     json.array("history", |json| {
         for entry in &one.history {
             json.object_value(|json| {
@@ -129,16 +129,4 @@ pub(super) fn instance(
     }
     json.number("duration_nanos", ran);
     json.string("duration", &english::lasted(ran));
-}
-
-/// The `pairs` as an array `name` of objects, each a name and a value.
-fn pairs_of(json: &mut Json, name: &str, pairs: &[[String; 2]]) {
-    json.array(name, |json| {
-        for [key, value] in pairs {
-            json.object_value(|json| {
-                json.string("name", key);
-                json.string("value", value);
-            });
-        }
-    });
 }
