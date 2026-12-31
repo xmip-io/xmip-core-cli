@@ -12,11 +12,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use action::ActionId;
-use observe::{Count, Counted, DeadMessage, EventSubscription, Health, HealthRecord};
+use observe::{Count, Counted, EventSubscription, Health, HealthRecord, XmipDeadMessage};
 use observe::{Subscription, WorkProcessInstances};
 use operate::Refusal;
 use operate::surface::acted::{ActOutcome, Acted, ScopeAction, ScopeOperation, SecretOperation};
-use operate::surface::failed_message_list::FailedMessageList;
+use operate::surface::failed_message_list::XmipFailedMessageList;
 use operate::surface::run_header::RunHeader;
 use operate::surface::scope_tree;
 use operate::surface::{Asked, OperatorSurface, SurfaceChange, stopped};
@@ -45,9 +45,9 @@ pub(crate) struct FakeSurface {
     pub measurements: Vec<(Counted, u64)>,
     pub reads: AtomicUsize,
     pub started: RunHeader,
-    pub failed: FailedMessageList,
+    pub failed: XmipFailedMessageList,
     pub listed: Vec<Subscription>,
-    pub dead: Vec<DeadMessage>,
+    pub dead: Vec<XmipDeadMessage>,
     pub events: Vec<EventSubscription>,
     pub instances: Vec<WorkProcessInstances>,
     /// What each act of the fake comes to, for every object it is asked on.
@@ -74,7 +74,7 @@ impl FakeSurface {
             measurements: Vec::new(),
             reads: AtomicUsize::new(0),
             started: RunHeader::default(),
-            failed: FailedMessageList::unlisted(),
+            failed: XmipFailedMessageList::unlisted(),
             listed: Vec::new(),
             dead: Vec::new(),
             events: Vec::new(),
@@ -173,7 +173,7 @@ impl OperatorSurface for FakeSurface {
         (self.events.clone(), Vec::new())
     }
 
-    fn dead_messages(&self) -> Vec<DeadMessage> {
+    fn dead_messages(&self) -> Vec<XmipDeadMessage> {
         self.dead.clone()
     }
 
@@ -181,7 +181,7 @@ impl OperatorSurface for FakeSurface {
         self.instances.clone()
     }
 
-    fn failed_messages(&self, _scope: &str, _from: u64, _most: u32) -> FailedMessageList {
+    fn failed_messages(&self, _scope: &str, _from: u64, _most: u32) -> XmipFailedMessageList {
         self.failed.clone()
     }
 

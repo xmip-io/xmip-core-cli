@@ -10,7 +10,7 @@ mod fake;
 mod noun_support;
 
 use configure::fixture::test_cluster;
-use operate::surface::failed_message_list::FailedMessageList;
+use operate::surface::failed_message_list::XmipFailedMessageList;
 use operate::surface::snapshot::NOT_ACTED;
 use xmip_core_cli::command::Command;
 
@@ -225,7 +225,7 @@ fn a_list_says_plainly_whether_none_failed_or_nothing_is_known() {
 
     // Asked, and Xmip Storage did not answer: what it was told.
     let mut unanswered = FakeSurface::new(Vec::new());
-    unanswered.failed = FailedMessageList::unanswered("Xmip Storage is not open");
+    unanswered.failed = XmipFailedMessageList::unanswered("Xmip Storage is not open");
     let (exit, _, error) = listed(&unanswered, false);
     assert_eq!(
         (exit, error.trim()),

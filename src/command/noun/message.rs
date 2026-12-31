@@ -10,7 +10,7 @@ use std::borrow::Cow;
 
 use action::ActionId;
 use operate::surface::OperatorSurface;
-use operate::surface::failed_message_list::FailedMessageList;
+use operate::surface::failed_message_list::XmipFailedMessageList;
 
 use crate::command::noun::acting::{self, Selected};
 use crate::json::Json;
@@ -114,7 +114,7 @@ fn failed_at<'a>(
     surface: &dyn OperatorSurface,
     location: Option<&'a str>,
     (from, most): (u64, u32),
-) -> (Cow<'a, str>, FailedMessageList) {
+) -> (Cow<'a, str>, XmipFailedMessageList) {
     let scope = location
         .filter(|location| !location.is_empty())
         .map_or_else(|| Cow::Owned(surface.root()), Cow::Borrowed);
@@ -125,7 +125,7 @@ fn failed_at<'a>(
 /// The list as one document: whether it is one, why not, and each Port's
 /// page.
 #[must_use]
-pub fn document(failed: &FailedMessageList) -> String {
+pub fn document(failed: &XmipFailedMessageList) -> String {
     Json::document(|json| {
         json.boolean("listed", failed.listed);
         json.string("failure", &failed.failure);

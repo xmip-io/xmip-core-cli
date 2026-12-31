@@ -17,11 +17,12 @@ use std::sync::Arc;
 use action::{IDENTITY, IdentityObject, SETTING, SettingObject};
 use configure::fixture::test_cluster;
 use observe::{
-    DeadMessage, EventSubscription, FailedMessage, PauseState, Subscription, WorkProcessInstances,
+    EventSubscription, PauseState, Subscription, WorkProcessInstances, XmipDeadMessage,
+    XmipFailedMessage,
 };
 use operate::surface::Asked;
 use operate::surface::acted::ActOutcome;
-use operate::surface::failed_message_list::{FailedMessageList, FailedPort};
+use operate::surface::failed_message_list::{FailedPort, XmipFailedMessageList};
 use xcore::wake::Revision;
 use xmip_core_cli::command::noun::acting::{self, Selected};
 use xmip_core_cli::run::Writers;
@@ -60,17 +61,17 @@ fn surface() -> FakeSurface {
         event(&first, 1, PauseState::Active),
         event(&second, 2, PauseState::Paused),
     ];
-    let dead = |node: &str, message: &str| DeadMessage {
+    let dead = |node: &str, message: &str| XmipDeadMessage {
         node: node.into(),
         message: message.into(),
-        ..DeadMessage::default()
+        ..XmipDeadMessage::default()
     };
     surface.dead = vec![dead(&first, "m-1"), dead(&second, "m-2")];
-    let failed = |journey: &str| FailedMessage {
+    let failed = |journey: &str| XmipFailedMessage {
         journey: journey.into(),
-        ..FailedMessage::default()
+        ..XmipFailedMessage::default()
     };
-    surface.failed = FailedMessageList::listed(vec![FailedPort {
+    surface.failed = XmipFailedMessageList::listed(vec![FailedPort {
         node: first,
         send_port: "invoices".into(),
         count: 2,

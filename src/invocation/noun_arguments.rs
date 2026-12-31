@@ -12,7 +12,7 @@ use std::borrow::Cow;
 
 use action::ActionId;
 use action::{Action, Actionable, BREAKPOINT, DEBUGGER, JOURNEY, ObjectType};
-use observe::{DeadMessage, EventSubscription, FailedMessage, Subscription};
+use observe::{EventSubscription, Subscription, XmipDeadMessage, XmipFailedMessage};
 
 use crate::command::Command;
 use crate::invocation::Refused;
@@ -185,10 +185,10 @@ static DEBUGGED: [&ObjectType; 3] = [&JOURNEY, &DEBUGGER, &BREAKPOINT];
 #[must_use]
 pub fn listed_types(command: Command) -> &'static [&'static ObjectType] {
     match command {
-        Command::DeadMessages => &[<DeadMessage as Actionable>::TYPE],
+        Command::DeadMessages => &[<XmipDeadMessage as Actionable>::TYPE],
         Command::Subscriptions => &[<Subscription as Actionable>::TYPE],
         Command::EventSubscriptions => &[<EventSubscription as Actionable>::TYPE],
-        Command::Message | Command::Instances => &[<FailedMessage as Actionable>::TYPE],
+        Command::Message | Command::Instances => &[<XmipFailedMessage as Actionable>::TYPE],
         Command::Debug => &DEBUGGED,
         _ => &[],
     }
@@ -219,7 +219,7 @@ pub fn action(command: Command, word: Option<&str>) -> Result<Option<ActionId>, 
 #[must_use]
 pub fn unacted(command: Command, named: bool, act: Option<ActionId>) -> Option<Refused> {
     (command == Command::Message && named && act.is_none()).then(|| {
-        let of = <FailedMessage as Actionable>::TYPE;
+        let of = <XmipFailedMessage as Actionable>::TYPE;
         let words: Vec<String> = of.actions.iter().map(Action::word).collect();
         Refused::from(format!(
             "'message <journey>' needs --act: {}; 'message' alone lists.",

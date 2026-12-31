@@ -3,15 +3,15 @@
 //! Subscription matched, with its receive context, its gates' verdicts, its
 //! promoted properties and every Subscription's decline — one opened, and
 //! the action `--act` names on those the query selects, a Message's
-//! (`acting`). Which entries and in what order is `DeadMessageQuery`'s,
+//! (`acting`). Which entries and in what order is `XmipDeadMessageQuery`'s,
 //! the one every surface asks.
 
 use std::borrow::Cow;
 
 use action::ActionId;
-use observe::DeadMessage;
+use observe::XmipDeadMessage;
 use operate::surface::OperatorSurface;
-use operate::surface::dead_message_query::{self as query, DeadMessageQuery};
+use operate::surface::dead_message_query::{self as query, XmipDeadMessageQuery};
 
 use crate::command::noun::acting;
 use crate::command::noun::{self, age, count};
@@ -33,10 +33,10 @@ const HEADINGS: [&str; 6] = [
 
 /// The query the line states.
 #[must_use]
-pub fn query(asked: &NounAsk) -> DeadMessageQuery {
+pub fn query(asked: &NounAsk) -> XmipDeadMessageQuery {
     let (pattern, location, sort, order) = noun::words(asked);
 
-    DeadMessageQuery {
+    XmipDeadMessageQuery {
         pattern,
         location,
         message: asked.selectors.message.clone(),
@@ -49,7 +49,7 @@ pub fn query(asked: &NounAsk) -> DeadMessageQuery {
 /// preview `act` on what it selects, and take it as `who` where `yes`.
 pub fn over(
     surface: &dyn OperatorSurface,
-    asked: &DeadMessageQuery,
+    asked: &XmipDeadMessageQuery,
     act: Option<ActionId>,
     (who, yes, json): (&str, bool, bool),
     to: &mut Writers<'_>,
@@ -75,7 +75,7 @@ pub fn over(
 /// The entries as one document, each with its verdicts, its promoted
 /// properties and its declines as `name` and `value`.
 #[must_use]
-pub fn document(source: &str, chosen: &[DeadMessage]) -> String {
+pub fn document(source: &str, chosen: &[XmipDeadMessage]) -> String {
     Json::document(|json| {
         json.string("source", source);
         json.number("matched", count(chosen.len()));
@@ -99,8 +99,8 @@ pub fn document(source: &str, chosen: &[DeadMessage]) -> String {
 
 fn listed(
     surface: &dyn OperatorSurface,
-    asked: &DeadMessageQuery,
-    chosen: &[DeadMessage],
+    asked: &XmipDeadMessageQuery,
+    chosen: &[XmipDeadMessage],
     json: bool,
     to: &mut Writers<'_>,
 ) -> i32 {
@@ -141,7 +141,7 @@ fn listed(
 }
 
 // One entry as a row: what it holds is borrowed, what is worded is owned.
-fn row(entry: &DeadMessage) -> [Cow<'_, str>; 6] {
+fn row(entry: &XmipDeadMessage) -> [Cow<'_, str>; 6] {
     [
         Cow::Owned(age(entry.received_unix_nanos)),
         Cow::Borrowed(entry.message.as_str()),
@@ -153,7 +153,7 @@ fn row(entry: &DeadMessage) -> [Cow<'_, str>; 6] {
 }
 
 // One entry, every pair it carries, under the heading of each kind.
-fn open(entry: &DeadMessage, to: &mut Writers<'_>) {
+fn open(entry: &XmipDeadMessage, to: &mut Writers<'_>) {
     crate::say(
         to.output,
         &format_args!(
