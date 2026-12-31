@@ -64,8 +64,8 @@ xmip database <server>
                           the schema version it holds (--from, --to, --out)
 xmip audit [pattern]      what the audit recorded, newest first
 xmip subscriptions [pattern]
-                          the Subscriptions the nodes route by; --act pause or
-                          resume those selected
+                          the Subscriptions the nodes route by; --act pause,
+                          resume or debug those selected
 xmip event-subscriptions [pattern]
                           the Event subscriptions the nodes hold; --act pause,
                           resume or remove those selected
@@ -104,9 +104,10 @@ xmip help                 this text
                           on Linux and macOS in /run/xmip or /var/run/xmip,
                           or the folder XMIP_RUNTIME_DIRECTORY names
 --snapshot <path>         a published snapshot to read, instead of the document's
---act <action>            with subscriptions, event-subscriptions, dead-messages,
-                          message or instances: an action of the type they list, on
-                          every one the query selects; previewed, nothing taken
+--act <action>            with subscriptions, event-subscriptions,
+                          dead-messages, message, instances or
+                          debug: an action of the type they list, on every one
+                          the query selects; previewed, nothing taken
 --yes                     with --act: take it, on those it applies to
 --who <name>              with pause, --act or --set: who acts, instead of
                           the current user; over --remote the node takes the act as
@@ -167,7 +168,7 @@ each was reached, and `source`, in `health`, `measure`, `list`, `show` and
 the other listings alike, says after where the node is reached what the
 view says of itself: the cluster, gathered by which node, and how many of
 its nodes it reached, the runtime's words (the design approved 2026-11-12,
-section 3.5; `GatheredClusterTests`). A node gathering none answers for
+section 3.5; `tests/gathered_cluster.rs`). A node gathering none answers for
 itself; which of the two, its answer decides, never its name. `xmip status`
 says what a status code means and reads no surface. `validate` asks the
 runtime itself, since no node stands behind it, each Location held to its
@@ -388,7 +389,7 @@ machine's Xmip with SSH's authentication, and Xmip adds no listener.
 ## An action on what a list selects
 
 An action belongs to the type of an object, never to a list (ADR-0052,
-amendment 2026-12-09): a Subscription declares Pause and Resume, an Event
+amendment 2026-12-09): a Subscription declares Pause, Resume and Debug, an Event
 subscription Pause, Resume and Remove, a Message in the Dead Message Queue
 Replay, and a Journey that failed Resume and Dismiss, once, in
 `xmip-core-action`, the declarations every surface reads. Each list that
@@ -401,7 +402,7 @@ Journey is resumed, and `--retry`, like `--pause`, `--resume`, `--remove`,
 `--replay` and `--dismiss`, is no xmip option.
 
 ```text
-xmip subscriptions [pattern] [query] --act pause|resume [--yes] [--who <name>] [--toml]
+xmip subscriptions [pattern] [query] --act pause|resume|debug [--yes] [--who <name>] [--toml]
 xmip event-subscriptions [pattern] [query] --act pause|resume|remove [--yes] ...
 xmip dead-messages [pattern] [query] --act replay [--yes] ...
 xmip message [journey] --location <scope> --act resume|dismiss [--yes] ...
@@ -457,15 +458,16 @@ for the noun, and its actions on what it selects:
 xmip subscriptions [pattern] --location <scope> --name <subscription>
   --sort <column> --order ascending|descending --toml
 xmip subscriptions [pattern] --location <scope> --name <subscription>
-  --act pause|resume --yes --who <name> --toml
+  --act pause|resume|debug --yes --who <name> --toml
 ```
 
 The pattern is `*` and `?` over each Subscription's node, or its node and
 name as `xmip:///<cluster>/node/<node>/subscription/<name>`; `--location`,
 `--sort` and `--order` mean what they mean for `audit`, and the columns are
-subscription, cluster, node, filter, destination, send-ports — the Send
-Ports its destination reaches, `send_ports` in a document (ADR-0013,
-amendment 2026-11-11) — state, picked-up, held and since. `xmip health`,
+subscription, cluster, node, filter, destination, state, picked-up, held and
+since. The table also has send-ports, the Send Ports its destination reaches,
+`send_ports` in a document (ADR-0013, amendment 2026-11-11), which is not
+sorted by. `xmip health`,
 `list` and `show` say on each record and row where its work came from and
 went, `from <from> → to <to>`, and a document's `from` and `to`, the
 runtime's words for the scope where the publication draws it, else for the
@@ -490,7 +492,7 @@ Messages a Subscription matches are held — kept in the Ledger, counted, not
 picked up — and a pause survives a restart of the node; resumed, it picks up
 what it held, oldest first. Remove is none of its actions: a Subscription is
 added and removed in the TOML configuration of the Xmip Application that
-draws it, and `--act remove` is REFUSED naming Pause and Resume (exit 2).
+draws it, and `--act remove` is REFUSED naming Pause, Resume and Debug (exit 2).
 Over a live node the action is asked at the node's door, written to Xmip
 Storage and taken by the node that routes by the Subscription, audited there
 as `subscription.pause` or `subscription.resume` (ADR-0014, amendment
@@ -614,7 +616,7 @@ both — until its earliest deadline, each Correlation it holds a key in with
 the key, its own values and its path: each node a Message of it took a step
 on, by the node's name, oldest first — `RX1 › WP1 › TX3` — the count of
 turns it replaces having said nothing of where (ADR-0066, amendment
-2026-12-09; open problem 445; the owner, 2026-12-08: *jumps between
+2026-12-09; problem 445; the owner, 2026-12-08: *jumps between
 processes or nodes is instructive. The number presented now is
 uninformative*). A Receive Location's Instances are listed too, each a
 Message it received, named `…/ReceivePort/Orders/ReceiveLocation/OrdersIn/Instance/<message>`,
@@ -817,7 +819,7 @@ that cannot be obeyed, exit 2.
 
 `xmip audit` reads that file back — every program's records in it, not
 only this one's — through the audit capability's one reader
-(`operate::audit_read`, the one `xmip_audit_read_v1` answers by; ADR-0062,
+(`xaudit::audit_read`, the one `xmip_audit_read_v1` answers by; ADR-0062,
 amendment 2026-09-29), the reader the web's Audit view and `Get-XmipAudit`
 call. Its argument and options are the query's words, and what each means is
 the capability's:
@@ -922,7 +924,9 @@ disagreement, not silently accepted.
 The Xmip crates it calls, Rust to Rust: `xmip-core-operate`, the surface
 every command reads and the operating rules; `xmip-core-runtime`, the node's
 rules — its plane, its loader, its report and its declarations;
-`xmip-core-observe` and `xmip-core-node`, the publication's records and the
+`xmip-core-configure`, the cluster's file; `xmip-core-action`, the actions of
+each type; `xmip-core-process` and `xmip-core-process-bpmn`, a Work Process's
+design; `xmip-core-observe` and `xmip-core-node`, the publication's records and the
 scope's words; `xmip-core-abi`, the boundaries and what a status means;
 `xmip-core-audit` with its file sink and the operating system's logs;
 `xmip-core-library-net`, JSON-RPC 2.0 (`net::rpc`); `xmip-core-library-codec`,

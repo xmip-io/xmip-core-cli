@@ -1,7 +1,7 @@
 //! `xmip audit [pattern]`: what the audit recorded, read back from the file
 //! this executable's own records go to — every program's records in it,
 //! not only this one's — through the audit capability's one reader
-//! (`operate::audit_read`; ADR-0062, amendment 2026-09-29), the reader the
+//! (`xaudit::audit_read`; ADR-0062, amendment 2026-09-29), the reader the
 //! web's Audit view and `Get-XmipAudit` call. Its argument and options are
 //! the query's words, and what each means is the capability's.
 //!
