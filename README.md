@@ -448,9 +448,9 @@ each object is declined in words. `--who` names who acts, as for `pause`.
 ## Subscriptions
 
 `xmip subscriptions` lists the Subscriptions the cluster's nodes route by
-(ADR-0013, amendment 2026-09-30; ADR-0052). A Subscription picks a published
-Message up and opens a Journey; it is drawn in a Xmip Application and bound
-in a node's TOML. Each one's name, the cluster, the node, its filter, where
+(ADR-0013, amendment 2026-09-30; ADR-0052). A Xmip Journey is created when a
+Subscription matches a published Message, which is routing. A Subscription is
+drawn in a Xmip Application and bound in a node's TOML. Each one's name, the cluster, the node, its filter, where
 it leads, its state, what it picked up, what it holds and since. One command
 for the noun, and its actions on what it selects:
 
@@ -566,7 +566,7 @@ the one Message: its gate verdicts, its promoted properties and every
 Subscription's decline, in the order written; `--toml` carries them as
 `validation`, `promoted` and `declines`, each a list of `name` and `value`.
 `--act replay`, once a Subscription is added or fixed, routes each Message
-selected again against its node's Subscriptions of now, opens a Journey for
+selected again against its node's Subscriptions of now, creates a Journey for
 each match and takes it out of the queue, once; a Message that still matches
 nothing stays and its Replay is REFUSED in words. Replay is a Message's one
 action, and any other is REFUSED naming it (exit 2); it is previewed until
@@ -717,7 +717,7 @@ xmip debug [<journey>] --act resume --yes
 A Journey that reaches a breakpoint pauses before its Subscription's
 destination takes it, and `debug` lists it on a line of its own until it is
 resumed, whichever node it paused on. `--wait` answers with the next one to
-pause. A Journey opened shows what its Message carries, one page of one
+pause. A Journey created shows what its Message carries, one page of one
 Section's content at a time, and needs the role Developer; setting a
 breakpoint and every action need Operator. `xmip help` says each option.
 

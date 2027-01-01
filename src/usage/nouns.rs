@@ -2,8 +2,9 @@
 /// preview: an action of the type of the objects listed (ADR-0052,
 /// amendment 2026-12-09).
 pub(crate) const USAGE: &str = r#"subscriptions lists the Subscriptions the cluster's nodes route by
-(ADR-0013, amendment 2026-09-30). A Subscription picks a published
-Message up and opens a Journey: its name, the cluster and the node that
+(ADR-0013, amendment 2026-09-30). A Journey is created when
+a Subscription matches a published Message, which is routing. Of each
+Subscription it says its name, the cluster and the node that
 routes by it, its filter, where it leads, its state, what it picked up
 and what it holds. [pattern] is * and ? over each one's node, or its
 node and name as xmip:///<cluster>/node/<node>/subscription/<name>. It
@@ -73,7 +74,7 @@ receive-location, declines) and --order with audit, and adds:
 A Message's action, for --act:
 
   replay                    once a Subscription is added or fixed: route
-                            it again, open a Journey for each match and
+                            it again, create a Journey for each match and
                             take it out of the queue; a Message that
                             still matches nothing stays
 
