@@ -25,7 +25,7 @@ fn entry(
 ) -> String {
     format!(
         "[[subscriptions]]\nnode = \"{}/node/{node}\"\nname = \"{name}\"\n\
-         application = \"RoundTrip\"\nfilter = \"MessageType = '{name}'\"\n\
+         application = \"RoundTrip\"\nfilter = 'message.MessageType == \"{name}\"'\n\
          destination = \"the Send Port 'RoundTripOut'\"\nstate = \"{state}\"\n\
          picked_up = {}\nheld = {}\n",
         cluster.scope(),
@@ -162,7 +162,7 @@ fn the_list_says_name_cluster_node_filter_and_what_is_held_as_text_and_as_a_docu
                 "edi",
                 &cluster.name,
                 first,
-                "MessageType = 'edi'",
+                "message.MessageType == \"edi\"",
                 "the Send Port"
             ]
         ),

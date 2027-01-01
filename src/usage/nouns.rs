@@ -132,7 +132,7 @@ The actions, for --act:
                             named; a Journey paused there stays so
 
   xmip debug --act activate --yes
-  xmip debug xmip:///CL1/subscription/edi --set --expression "amount > 100"
+  xmip debug xmip:///CL1/subscription/edi --set --expression "message.Amount > 100"
   xmip debug --wait --toml
   xmip debug <journey> --act resume --yes
 
